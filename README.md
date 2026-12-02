@@ -14,7 +14,7 @@ run for inference only on CPU; the network is **not retrained** in this project.
 |---|---|---|---|
 | Static | 15 static | 15 circles, radius 0.3–0.5 m, clearance ≥ 1.0 m, inside a 30 × 30 m field | Geometric avoidance in a dense field while staying on the goal direction |
 | Dynamic | 15 dynamic | 15 circles, radius 0.5 m, speed 0.5–1.5 m/s, constant velocity with reflection at the boundary | Time-space reasoning: crossing traffic and prediction of other agents' motion |
-| Mixed | 8 static + 7 dynamic | Both types together, 15 obstacles in total | Combined difficulty |
+| Mixed | 7 static + 8 dynamic | Both types together, 15 obstacles in total | Combined difficulty |
 
 Robots start on a line at y = -18 m and their goals sit at y = +18 m (36 m trip).
 Simulation step dt = 0.1 s, episode limit 350 steps (35 s), goal reached when
@@ -198,16 +198,83 @@ navrl-multi-robot-navigation/
     └── demo.gif           # animated demo of one episode per scenario
 ```
 
-## 6. Setup and run
+## 6. Code changes report
 
-### 6.1 Prerequisites
+This project builds on the public NavRL code base ([Zhefan-Xu/NavRL](https://github.com/Zhefan-Xu/NavRL)).
+The tables below list exactly which upstream parts are reused unchanged, which files
+were added in this repository, and where each change lives.
+
+### 6.1 Reused from upstream (not modified)
+
+| Upstream file | Role | Used in this repo |
+|---|---|---|
+| `quick-demos/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L37, L375 (`Agent`) |
+| `quick-demos/utils.py` | `get_robot_state`, `get_ray_cast` observation builders | `evaluate.py` L36, L158–163 |
+| `quick-demos/ckpts/navrl_checkpoint.pt` | Released pretrained weights, loaded as-is; no retraining | `Agent` constructor |
+
+The upstream `ros1/` and `ros2/` deployment packages are **not** reproduced here:
+this project evaluates the policy through the CPU `quick-demos` wrapper, not on a
+real robot or ROS stack.
+
+### 6.2 New files added in this repository
+
+| File | What it does | Key functions / lines |
+|---|---|---|
+| `scenarios.py` | Scenario and obstacle generator (no equivalent upstream file). Seeds the 6 robot start/goal pairs and the static / dynamic / mixed obstacle sets. | constants L8–15; `sample_static_obstacles` L18–35; `sample_dynamic_obstacles` L49–66; `robot_start_goal` L69–73; `build_scenario` L76–101 |
+| `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L40–47; `dyn_state_local` L50–77; `step_world` L80–90; `compute_reward` L93–113; `run_episode` L116–230; plotting functions L233–364; `main` L367–443 |
+| `tests/check_metrics.py` | Self-check over `results/metrics.json`: rates sum to 1, 60 runs per scenario, reward breakdown matches the total. | `main` L22–47 |
+
+### 6.3 Adaptation changes versus the 3-D upstream
+
+- **2-D adaptation:** motion and obstacles are handled in the x–y plane; z
+  coordinates are set to 0, and the altitude penalty `P_height` is inactive
+  (see Section 2).
+- **Local-frame rotation for dynamic obstacles:** re-implemented explicitly in
+  `dyn_state_local` (`evaluate.py` L50–77) to avoid a batch-wise
+  division-by-zero in the upstream `utils.vec_to_new_frame`.
+- **Dynamic obstacle motion:** simulated in this repo by `step_world`
+  (`evaluate.py` L80–90), constant velocity with reflection at the ±18 m
+  boundary; in the upstream this motion runs inside Isaac Sim.
+- **Reward accumulation:** recomputed in NumPy in `compute_reward`
+  (`evaluate.py` L93–113) so each reward term can be reported separately; the
+  weights match upstream `env.py` (L575).
+- **No retraining:** the released checkpoint weights are loaded unchanged; this
+  repository runs inference and evaluation only.
+
+## 7. Where the obstacles are defined
+
+### 7.1 Static obstacles
+
+- **Defined in:** `scenarios.py::sample_static_obstacles` (L18–35).
+- **Parameters:** arena `[-15, 15]` m (L9), radius 0.3–0.5 m (L11), mutual
+  clearance ≥ 1.0 m (L18); 15 in the static scenario, 7 in the mixed scenario.
+- **Assembled:** `build_scenario` (L82–89), stored under `scenario["static"]`.
+- **Used in evaluation:** ray casting in `run_episode` (`evaluate.py`
+  L159–163), collision check (L172–175), and plotting (L267–268, L316–317).
+
+### 7.2 Dynamic obstacles
+
+- **Defined in:** `scenarios.py::sample_dynamic_obstacles` (L49–66).
+- **Parameters:** radius 0.5 m (L14), speed 0.5–1.5 m/s with a random heading
+  (L15), initial position in `[-15, 15]` m; the reflection boundary is
+  `DYN_BOUND = 18.0` m (L10). 15 in the dynamic scenario, 8 in the mixed scenario.
+- **Motion:** `evaluate.py::step_world` (L80–90), constant velocity with
+  boundary reflection.
+- **Observation:** `dyn_state_local` (L50–77), 5 nearest moving obstacles,
+  10-dim vector each.
+- **Animation snapshots:** recorded every 20 steps in `run_episode`
+  (L213–214).
+
+## 8. Setup and run
+
+### 8.1 Prerequisites
 
 - Ubuntu 22.04 / WSL2, conda (Miniconda). CPU is sufficient for this
   inference-only evaluation; no Isaac Sim or GPU is required to reproduce the
   reported metrics.
 - The upstream NavRL code base and its released pretrained checkpoint.
 
-### 6.2 Get the code and environment
+### 8.2 Get the code and environment
 
 1. Clone the upstream NavRL repository:
 
@@ -236,7 +303,7 @@ git clone https://github.com/guozhining03-boop/navrl-multi-robot-navigation.git
 
 5. Put the released checkpoint at `quick-demos/ckpts/navrl_checkpoint.pt`.
 
-### 6.3 Install this project's dependencies
+### 8.3 Install this project's dependencies
 
 ```bash
 conda activate NavRL
@@ -246,7 +313,7 @@ pip install -r requirements.txt
 `requirements.txt` lists `numpy`, `matplotlib` and CPU `torch`; the remaining
 NavRL runtime packages are installed by `setup_deployment.sh`.
 
-### 6.4 Run the evaluation
+### 8.4 Run the evaluation
 
 ```bash
 cd NavRL/homework   # or this repository root if you adjusted the path
@@ -256,7 +323,7 @@ python evaluate.py --episodes 10 --steps 350
 Outputs are written to `results/` (`metrics.json`, `episodes.csv`, the three
 figures and the demo animation).
 
-### 6.5 Run the self-check
+### 8.5 Run the self-check
 
 ```bash
 python tests/check_metrics.py
@@ -266,7 +333,7 @@ The script verifies that success + collision + timeout rates sum to 1, that
 60 robot runs were evaluated per scenario, and that the five active reward
 terms sum to the mean reward per robot.
 
-## 7. References
+## 9. References
 
 1. Z. Xu, X. Han, H. Shen, H. Jin, K. Shimada, "NavRL: Learning Safe Flight in
    Dynamic Environments," *IEEE Robotics and Automation Letters*, vol. 10,
