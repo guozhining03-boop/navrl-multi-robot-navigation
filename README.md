@@ -58,7 +58,7 @@ r_t = R_vel + 1.0 + 1.0·R_static + 1.0·R_dyn - 0.1·P_smooth - 8.0·P_height
 > **Where the code lives:** the quoted lines come from the upstream NavRL
 > environment `env.py` (linked in the table header). This repository re-implements
 > the same dense reward in `compute_reward()` of [`evaluate.py`](evaluate.py)
-> (L97–117); the height penalty is inactive in the 2-D adaptation.
+> (L96–118); the height penalty is inactive in the 2-D adaptation.
 
 `R_g` (reach-goal +10), `R_c` (collision -0.5) and `R_to` (timeout -10) are
 commented out / missing in this code base, so they contribute 0.00. The reward
@@ -216,8 +216,9 @@ were added in this repository, and where each change lives.
 
 | Upstream file | Role | Used in this repo |
 |---|---|---|
-| `quick-demos/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L38, L417 (`Agent`) |
-| `quick-demos/utils.py` | `get_robot_state`, `get_ray_cast` observation builders | `evaluate.py` L37, L162–166 |
+| `quick-demos/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L37, L416 (`Agent`) |
+| `quick-demos/ppo.py` | PPO trainer / model definition imported by `agent.py` | transitively via `Agent` |
+| `quick-demos/utils.py` | `get_robot_state`, `get_ray_cast` observation builders | `evaluate.py` L36, L161–166 |
 | `quick-demos/ckpts/navrl_checkpoint.pt` | Released pretrained weights, loaded as-is; no retraining | `Agent` constructor |
 
 The upstream `ros1/` and `ros2/` deployment packages are **not** reproduced here:
@@ -231,7 +232,7 @@ real robot or ROS stack.
 | `config/params.yaml` | Centralized scenario and evaluation parameters (robot/obstacle counts, radii, speeds, thresholds, dt, seeds, episode count). | `scenario`, `eval` blocks |
 | `params.py` | Loads `config/params.yaml` into a dict shared by the scripts. | `load_params` |
 | `scenarios.py` | Scenario and obstacle generator (no equivalent upstream file). Seeds the 6 robot start/goal pairs and the static / dynamic / mixed obstacle sets. | constants L10–19; `sample_static_obstacles` L22–39; `sample_dynamic_obstacles` L53–70; `robot_start_goal` L73–77; `build_scenario` L80–105 |
-| `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L42–51; `dyn_state_local` L54–81; `step_world` L84–94; `compute_reward` L97–117; `run_episode` L120–234; plotting functions L236–384; `main` L409–489 |
+| `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L41–50; `dyn_state_local` L53–82; `step_world` L83–95; `compute_reward` L96–118; `run_episode` L119–234; plotting functions L235–383; `main` L408–488 |
 | `scripts/run_evaluation.sh` | Entry point that runs `evaluate.py` from the repository root. | — |
 | `scripts/run_tests.sh` | Entry point that runs the self-check. | — |
 | `tests/check_metrics.py` | Self-check over `results/metrics.json`: rates sum to 1, 60 runs per scenario, reward breakdown matches the total. | `main` L22–47 |
@@ -242,13 +243,13 @@ real robot or ROS stack.
   coordinates are set to 0, and the altitude penalty `P_height` is inactive
   (see Section 2).
 - **Local-frame rotation for dynamic obstacles:** re-implemented explicitly in
-  `dyn_state_local` (`evaluate.py` L54–81) to avoid a batch-wise
+  `dyn_state_local` (`evaluate.py` L53–82) to avoid a batch-wise
   division-by-zero in the upstream `utils.vec_to_new_frame`.
 - **Dynamic obstacle motion:** simulated in this repo by `step_world`
-  (`evaluate.py` L84–94), constant velocity with reflection at the ±18 m
+  (`evaluate.py` L83–95), constant velocity with reflection at the ±18 m
   boundary; in the upstream this motion runs inside Isaac Sim.
 - **Reward accumulation:** recomputed in NumPy in `compute_reward`
-  (`evaluate.py` L97–117) so each reward term can be reported separately; the
+  (`evaluate.py` L96–118) so each reward term can be reported separately; the
   weights match upstream `env.py` (L575).
 - **No retraining:** the released checkpoint weights are loaded unchanged; this
   repository runs inference and evaluation only.
@@ -264,7 +265,7 @@ real robot or ROS stack.
   15 in the static scenario, 7 in the mixed scenario.
 - **Assembled:** `build_scenario` (L80–105), stored under `scenario["static"]`.
 - **Used in evaluation:** ray casting in `run_episode` (`evaluate.py`
-  L163–166), collision check (L175–178), and plotting (L270–271, L340–341).
+  L161–166), collision check (L174–177), and plotting (L269–270, L339–340).
 
 ### 7.2 Dynamic obstacles
 
@@ -274,11 +275,11 @@ real robot or ROS stack.
   (`dyn_speed_min/max`), initial position in `[-15, 15]` m; the reflection
   boundary is `dyn_bound = 18.0` m. 15 in the dynamic scenario, 8 in the mixed
   scenario.
-- **Motion:** `evaluate.py::step_world` (L84–94), constant velocity with
+- **Motion:** `evaluate.py::step_world` (L83–95), constant velocity with
   boundary reflection.
-- **Observation:** `dyn_state_local` (L54–81), 5 nearest moving obstacles,
+- **Observation:** `dyn_state_local` (L53–82), 5 nearest moving obstacles,
   10-dim vector each.
-- **Animation snapshots:** recorded every step in `run_episode` (L217).
+- **Animation snapshots:** recorded every step in `run_episode` (L216).
 
 ## 8. Setup and run
 

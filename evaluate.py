@@ -33,7 +33,6 @@ for _p in (os.path.join(HERE, "..", "quick-demos"),
         break
 
 import torch  # noqa: E402
-from env import sample_free_start  # noqa: E402
 from utils import get_robot_state, get_ray_cast  # noqa: E402
 from agent import Agent  # noqa: E402
 from scenarios import build_scenario, DYN_BOUND  # noqa: E402
