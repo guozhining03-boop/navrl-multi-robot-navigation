@@ -20,6 +20,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Circle
+from matplotlib.lines import Line2D
 from matplotlib import cm
 from matplotlib.animation import FuncAnimation, PillowWriter
 
@@ -210,8 +211,7 @@ def run_episode(agent, scenario, seed, max_steps, device):
             traj[i].append(positions[i].copy())
 
         step_world(dynamic)
-        if step % 20 == 0:
-            dyn_snapshots.append([o["pos"].copy() for o in dynamic])
+        dyn_snapshots.append([o["pos"].copy() for o in dynamic])
         if all(done):
             break
 
@@ -265,11 +265,17 @@ def plot_trajectories(episodes, out_png):
     for ax, kind in zip(axes, kinds):
         ep = episodes[kind]
         for ox, oy, orr in ep["static"]:
-            ax.add_patch(Circle((ox, oy), orr, color="#9ca3af"))
-        for snap in ep["dyn_snapshots"][:2]:
-            for p in snap:
-                ax.add_patch(Circle((p[0], p[1]), 0.5, color="#f59e0b", alpha=0.35,
-                                    linestyle="--", fill=False))
+            ax.add_patch(Circle((ox, oy), orr, facecolor="#9ca3af",
+                                edgecolor="#6b7280", alpha=0.9))
+        snaps = ep["dyn_snapshots"]
+        if snaps:
+            n_dyn = len(snaps[0])
+            for k in range(n_dyn):
+                path = np.array([s[k] for s in snaps if k < len(s)])
+                ax.plot(path[:, 0], path[:, 1], color="#f59e0b", lw=0.7, alpha=0.5)
+            for p in snaps[0]:
+                ax.add_patch(Circle((p[0], p[1]), 0.5, facecolor="#f59e0b",
+                                    edgecolor="#d97706", alpha=0.55))
         cmap = cm.get_cmap("tab10", len(ep["traj"]))
         for i, (tr, goal) in enumerate(zip(ep["traj"], ep["goals"])):
             tr = np.array(tr)
@@ -287,7 +293,17 @@ def plot_trajectories(episodes, out_png):
         ax.set_ylabel("y position (m)")
         ax.grid(linestyle=":", alpha=0.35)
         ax.spines[["top", "right"]].set_visible(False)
-    axes[0].legend(frameon=False, fontsize=8, loc="lower left")
+    legend_handles = [
+        Circle((0, 0), 0.3, facecolor="#9ca3af", edgecolor="#6b7280",
+               label="Static obstacle"),
+        Circle((0, 0), 0.5, facecolor="#f59e0b", edgecolor="#d97706",
+               alpha=0.55, label="Dynamic obstacle"),
+        Line2D([0], [0], color="#1f77b4", lw=1.4, label="Robot"),
+        Line2D([0], [0], marker="*", color="#111827", ls="", ms=9, label="Goal"),
+        Line2D([0], [0], marker="s", color="#111827", ls="", ms=5, label="Start"),
+    ]
+    axes[0].legend(handles=legend_handles, frameon=False, fontsize=8,
+                   loc="lower left", ncol=2)
     fig.tight_layout()
     fig.savefig(out_png, bbox_inches="tight")
     plt.close(fig)
@@ -298,7 +314,7 @@ def plot_demo_gif(episodes, out_gif, fps=10, frame_step=3):
     kinds = list(episodes.keys())
     titles = {"static": "a) Static obstacles", "dynamic": "b) Dynamic obstacles",
               "mixed": "c) Mixed obstacles"}
-    fig, axes = plt.subplots(1, 3, figsize=(13, 4.6), dpi=100)
+    fig, axes = plt.subplots(1, 3, figsize=(13, 5.2), dpi=100)
 
     data = {}
     max_len = 1
@@ -314,12 +330,13 @@ def plot_demo_gif(episodes, out_gif, fps=10, frame_step=3):
             ax.clear()
             d = data[kind]
             for ox, oy, orr in d["static"]:
-                ax.add_patch(Circle((ox, oy), orr, color="#9ca3af"))
+                ax.add_patch(Circle((ox, oy), orr, facecolor="#9ca3af",
+                                    edgecolor="#6b7280", alpha=0.9))
             if d["snaps"]:
-                snap = d["snaps"][min(frame // 20, len(d["snaps"]) - 1)]
+                snap = d["snaps"][min(frame, len(d["snaps"]) - 1)]
                 for p in snap:
-                    ax.add_patch(Circle((p[0], p[1]), 0.5, color="#f59e0b",
-                                        alpha=0.35, linestyle="--", fill=False))
+                    ax.add_patch(Circle((p[0], p[1]), 0.5, facecolor="#f59e0b",
+                                        edgecolor="#d97706", alpha=0.55))
             for i, tr in enumerate(d["traj"]):
                 upto = min(frame + 1, len(tr))
                 ax.plot(tr[:upto, 0], tr[:upto, 1], color=d["cmap"](i), lw=1.3)
@@ -338,6 +355,18 @@ def plot_demo_gif(episodes, out_gif, fps=10, frame_step=3):
 
     frames = list(range(0, max_len, frame_step))
     anim = FuncAnimation(fig, update, frames=frames, interval=1000 / fps, repeat=False)
+    legend_handles = [
+        Circle((0, 0), 0.3, facecolor="#9ca3af", edgecolor="#6b7280",
+               label="Static obstacle"),
+        Circle((0, 0), 0.5, facecolor="#f59e0b", edgecolor="#d97706",
+               alpha=0.55, label="Dynamic obstacle"),
+        Line2D([0], [0], color="#1f77b4", lw=1.3, label="Robot"),
+        Line2D([0], [0], marker="*", color="#111827", ls="", ms=9, label="Goal"),
+        Line2D([0], [0], marker="s", color="#111827", ls="", ms=5, label="Start"),
+    ]
+    fig.legend(handles=legend_handles, loc="lower center", ncol=5,
+               frameon=False, fontsize=8)
+    fig.tight_layout()
     anim.save(out_gif, writer=PillowWriter(fps=fps))
     plt.close(fig)
 

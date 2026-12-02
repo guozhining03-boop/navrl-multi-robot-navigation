@@ -24,9 +24,10 @@ the distance to the goal is below 0.3 m.
 
 ![Demo animation](results/demo.gif)
 
-*Demo: one episode per scenario, animated along the recorded trajectories. The
-orange dashed circles mark the moving obstacles; stars are goals and squares
-are the start positions.*
+*Demo: one episode per scenario, animated along the recorded trajectories.
+Gray filled circles are static obstacles, orange filled circles are the moving
+(dynamic) obstacles; stars are goals, squares are start positions, and the
+colored lines are the robot trajectories. A legend is shown under each figure.*
 
 ## 2. Reward functions
 
@@ -208,8 +209,8 @@ were added in this repository, and where each change lives.
 
 | Upstream file | Role | Used in this repo |
 |---|---|---|
-| `quick-demos/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L37, L375 (`Agent`) |
-| `quick-demos/utils.py` | `get_robot_state`, `get_ray_cast` observation builders | `evaluate.py` L36, L158–163 |
+| `quick-demos/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L38, L404 (`Agent`) |
+| `quick-demos/utils.py` | `get_robot_state`, `get_ray_cast` observation builders | `evaluate.py` L37, L159–164 |
 | `quick-demos/ckpts/navrl_checkpoint.pt` | Released pretrained weights, loaded as-is; no retraining | `Agent` constructor |
 
 The upstream `ros1/` and `ros2/` deployment packages are **not** reproduced here:
@@ -221,7 +222,7 @@ real robot or ROS stack.
 | File | What it does | Key functions / lines |
 |---|---|---|
 | `scenarios.py` | Scenario and obstacle generator (no equivalent upstream file). Seeds the 6 robot start/goal pairs and the static / dynamic / mixed obstacle sets. | constants L8–15; `sample_static_obstacles` L18–35; `sample_dynamic_obstacles` L49–66; `robot_start_goal` L69–73; `build_scenario` L76–101 |
-| `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L40–47; `dyn_state_local` L50–77; `step_world` L80–90; `compute_reward` L93–113; `run_episode` L116–230; plotting functions L233–364; `main` L367–443 |
+| `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L41–48; `dyn_state_local` L51–78; `step_world` L81–91; `compute_reward` L94–114; `run_episode` L117–231; plotting functions L233–393; `main` L396–448 |
 | `tests/check_metrics.py` | Self-check over `results/metrics.json`: rates sum to 1, 60 runs per scenario, reward breakdown matches the total. | `main` L22–47 |
 
 ### 6.3 Adaptation changes versus the 3-D upstream
@@ -230,13 +231,13 @@ real robot or ROS stack.
   coordinates are set to 0, and the altitude penalty `P_height` is inactive
   (see Section 2).
 - **Local-frame rotation for dynamic obstacles:** re-implemented explicitly in
-  `dyn_state_local` (`evaluate.py` L50–77) to avoid a batch-wise
+  `dyn_state_local` (`evaluate.py` L51–78) to avoid a batch-wise
   division-by-zero in the upstream `utils.vec_to_new_frame`.
 - **Dynamic obstacle motion:** simulated in this repo by `step_world`
-  (`evaluate.py` L80–90), constant velocity with reflection at the ±18 m
+  (`evaluate.py` L81–91), constant velocity with reflection at the ±18 m
   boundary; in the upstream this motion runs inside Isaac Sim.
 - **Reward accumulation:** recomputed in NumPy in `compute_reward`
-  (`evaluate.py` L93–113) so each reward term can be reported separately; the
+  (`evaluate.py` L94–114) so each reward term can be reported separately; the
   weights match upstream `env.py` (L575).
 - **No retraining:** the released checkpoint weights are loaded unchanged; this
   repository runs inference and evaluation only.
@@ -250,7 +251,7 @@ real robot or ROS stack.
   clearance ≥ 1.0 m (L18); 15 in the static scenario, 7 in the mixed scenario.
 - **Assembled:** `build_scenario` (L82–89), stored under `scenario["static"]`.
 - **Used in evaluation:** ray casting in `run_episode` (`evaluate.py`
-  L159–163), collision check (L172–175), and plotting (L267–268, L316–317).
+  L160–164), collision check (L173–176), and plotting (L267–268, L332–333).
 
 ### 7.2 Dynamic obstacles
 
@@ -258,12 +259,11 @@ real robot or ROS stack.
 - **Parameters:** radius 0.5 m (L14), speed 0.5–1.5 m/s with a random heading
   (L15), initial position in `[-15, 15]` m; the reflection boundary is
   `DYN_BOUND = 18.0` m (L10). 15 in the dynamic scenario, 8 in the mixed scenario.
-- **Motion:** `evaluate.py::step_world` (L80–90), constant velocity with
+- **Motion:** `evaluate.py::step_world` (L81–91), constant velocity with
   boundary reflection.
-- **Observation:** `dyn_state_local` (L50–77), 5 nearest moving obstacles,
+- **Observation:** `dyn_state_local` (L51–78), 5 nearest moving obstacles,
   10-dim vector each.
-- **Animation snapshots:** recorded every 20 steps in `run_episode`
-  (L213–214).
+- **Animation snapshots:** recorded every step in `run_episode` (L214).
 
 ## 8. Setup and run
 
