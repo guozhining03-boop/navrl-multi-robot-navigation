@@ -37,15 +37,18 @@ from env import sample_free_start  # noqa: E402
 from utils import get_robot_state, get_ray_cast  # noqa: E402
 from agent import Agent  # noqa: E402
 from scenarios import build_scenario, DYN_BOUND  # noqa: E402
+from params import PARAMS  # noqa: E402
 
-DT = 0.1
-MAX_RANGE = 4.0
-DYN_MAX_NUM = 5
-HRES_DEG = 10.0
-VFOV = [-10.0, 0.0, 10.0, 20.0]
-GOAL_THRESHOLD = 0.3
-SAFE_MARGIN = 0.3          # collision radius used by the training env
-ROBOT_RADIUS = 0.3
+_eval = PARAMS["eval"]
+DT = _eval["dt"]
+MAX_RANGE = _eval["lidar_range"]
+DYN_MAX_NUM = _eval["dyn_max_num"]
+HRES_DEG = _eval["hres_deg"]
+VFOV = _eval["vfov_deg"]
+GOAL_THRESHOLD = _eval["goal_threshold"]
+SAFE_MARGIN = _eval["safe_margin"]          # collision radius used by the training env
+ROBOT_RADIUS = PARAMS["scenario"]["robot_radius"]
+SEED_BASE = _eval["seed_base"]
 
 
 def dyn_state_local(pos, agents_pos, agents_vel, direction, device,
@@ -405,8 +408,8 @@ def plot_reward_curve(episodes, out_png):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--episodes", type=int, default=5)
-    ap.add_argument("--steps", type=int, default=350)
+    ap.add_argument("--episodes", type=int, default=_eval["episodes"])
+    ap.add_argument("--steps", type=int, default=_eval["max_steps"])
     ap.add_argument("--out", default="results")
     args = ap.parse_args()
 
@@ -427,8 +430,8 @@ def main():
         steps_list = []
         term_lists = {k: [] for k in ("r_vel", "r_alive", "r_static", "r_dyn", "p_smooth")}
         for e in range(args.episodes):
-            sc = build_scenario(kind, seed=100 + e)
-            ep = run_episode(agent, sc, seed=100 + e, max_steps=args.steps, device=device)
+            sc = build_scenario(kind, seed=SEED_BASE + e)
+            ep = run_episode(agent, sc, seed=SEED_BASE + e, max_steps=args.steps, device=device)
             for i, out in enumerate(ep["outcome"]):
                 n_agents += 1
                 succ += out == "success"

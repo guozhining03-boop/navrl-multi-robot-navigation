@@ -1,0 +1,30 @@
+# Project parameters for the multi-robot NavRL evaluation.
+# All constants used by scenarios.py and evaluate.py are collected here.
+
+scenario:
+  n_robots: 6                  # robots per episode
+  n_obstacles: 15              # total obstacles per scenario
+  region_min: -15.0            # static obstacle placement x/y range (m)
+  region_max: 15.0
+  dyn_bound: 18.0              # dynamic obstacle reflection boundary (m)
+  static_radius_min: 0.3       # static obstacle radius range (m)
+  static_radius_max: 0.5
+  static_clearance: 1.0        # min gap between static obstacles (m)
+  dyn_radius: 0.5              # dynamic obstacle radius (m)
+  dyn_speed_min: 0.5           # dynamic obstacle speed range (m/s)
+  dyn_speed_max: 1.5
+  robot_radius: 0.3
+  start_y: -18.0               # robot start line (m)
+  goal_y: 18.0                 # goal line (m)
+
+eval:
+  dt: 0.1                      # simulation step (s)
+  lidar_range: 4.0             # max lidar range (m)
+  dyn_max_num: 5               # nearest dynamic obstacles fed to the policy
+  hres_deg: 10.0               # horizontal beam spacing (deg)
+  vfov_deg: [-10.0, 0.0, 10.0, 20.0]
+  goal_threshold: 0.3          # goal reached distance (m)
+  safe_margin: 0.3             # obstacle collision radius (m)
+  seed_base: 100               # first episode seed; episode e uses seed_base + e
+  episodes: 10                 # episodes per scenario
+  max_steps: 350               # step limit per episode

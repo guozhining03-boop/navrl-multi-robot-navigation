@@ -5,17 +5,21 @@ Requirement #1: three different scenarios, multi-robot navigation,
 """
 import numpy as np
 
-ROBOT_RADIUS = 0.3
-REGION_MIN, REGION_MAX = -15.0, 15.0
-DYN_BOUND = 18.0
-MIN_RADIUS, MAX_RADIUS = 0.3, 0.5
-N_ROBOTS = 6
-N_OBSTACLES = 15
-DYN_RADIUS = 0.5
-DYN_VEL_RANGE = (0.5, 1.5)
+from params import PARAMS
+
+_sc = PARAMS["scenario"]
+ROBOT_RADIUS = _sc["robot_radius"]
+REGION_MIN, REGION_MAX = _sc["region_min"], _sc["region_max"]
+DYN_BOUND = _sc["dyn_bound"]
+MIN_RADIUS, MAX_RADIUS = _sc["static_radius_min"], _sc["static_radius_max"]
+N_ROBOTS = _sc["n_robots"]
+N_OBSTACLES = _sc["n_obstacles"]
+DYN_RADIUS = _sc["dyn_radius"]
+DYN_VEL_RANGE = (_sc["dyn_speed_min"], _sc["dyn_speed_max"])
+STATIC_CLEARANCE = _sc["static_clearance"]
 
 
-def sample_static_obstacles(rng, n, existing=None, clearance=1.0, tries=5000):
+def sample_static_obstacles(rng, n, existing=None, clearance=STATIC_CLEARANCE, tries=5000):
     existing = list(existing or [])
     out = []
     for _ in range(n):
@@ -68,8 +72,8 @@ def sample_dynamic_obstacles(rng, n, existing=None, clearance=1.0):
 
 def robot_start_goal(seed_shift=0.0):
     xs = np.linspace(-10.0, 10.0, N_ROBOTS) + seed_shift
-    starts = [np.array([x, -18.0]) for x in xs]
-    goals = [np.array([x, 18.0]) for x in xs]
+    starts = [np.array([x, _sc["start_y"]]) for x in xs]
+    goals = [np.array([x, _sc["goal_y"]]) for x in xs]
     return starts, goals
 
 
