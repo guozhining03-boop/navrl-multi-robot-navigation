@@ -190,6 +190,12 @@ navrl-multi-robot-navigation/
 ├── params.py            # loads config/params.yaml
 ├── evaluate.py          # evaluation runner (metrics, breakdown, figures)
 ├── scenarios.py         # static / dynamic / mixed scenario builders
+├── navrl_demo/          # bundled upstream NavRL demo policy (unchanged, MIT)
+│   ├── agent.py         #   PPO policy network + checkpoint loader
+│   ├── ppo.py           #   PPO model definition
+│   ├── utils.py         #   observation builders / network modules
+│   ├── ckpts/navrl_checkpoint.pt  # released pretrained weights
+│   └── LICENSE          # upstream MIT license
 ├── config/
 │   └── params.yaml      # scenario and evaluation parameters
 ├── scripts/
@@ -214,16 +220,22 @@ were added in this repository, and where each change lives.
 
 ### 6.1 Reused from upstream (not modified)
 
-| Upstream file | Role | Used in this repo |
+The following upstream files are **copied unchanged** into `navrl_demo/` so this
+repository is self-contained (the checkpoint and demo policy can be loaded
+without cloning the upstream repo). They are not modified; the upstream originals
+live in `quick-demos/` of [Zhefan-Xu/NavRL](https://github.com/Zhefan-Xu/NavRL),
+and the upstream MIT license is retained in `navrl_demo/LICENSE`.
+
+| Bundled file | Role | Used in this repo |
 |---|---|---|
-| `quick-demos/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L37, L416 (`Agent`) |
-| `quick-demos/ppo.py` | PPO trainer / model definition imported by `agent.py` | transitively via `Agent` |
-| `quick-demos/utils.py` | `get_robot_state`, `get_ray_cast` observation builders | `evaluate.py` L36, L161–166 |
-| `quick-demos/ckpts/navrl_checkpoint.pt` | Released pretrained weights, loaded as-is; no retraining | `Agent` constructor |
+| `navrl_demo/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L37, L416 (`Agent`) |
+| `navrl_demo/ppo.py` | PPO model definition imported by `agent.py` | transitively via `Agent` |
+| `navrl_demo/utils.py` | `get_robot_state`, `get_ray_cast` observation builders and network modules | `evaluate.py` L36, L161–166 |
+| `navrl_demo/ckpts/navrl_checkpoint.pt` | Released pretrained weights, loaded as-is; no retraining | `Agent` constructor |
 
 The upstream `ros1/` and `ros2/` deployment packages are **not** reproduced here:
-this project evaluates the policy through the CPU `quick-demos` wrapper, not on a
-real robot or ROS stack.
+this project evaluates the policy through the CPU demo wrapper, not on a real
+robot or ROS stack.
 
 ### 6.2 New files added in this repository
 
@@ -285,54 +297,48 @@ real robot or ROS stack.
 
 ### 8.1 Prerequisites
 
-- Ubuntu 22.04 / WSL2, conda (Miniconda). CPU is sufficient for this
-  inference-only evaluation; no Isaac Sim or GPU is required to reproduce the
-  reported metrics.
-- The upstream NavRL code base and its released pretrained checkpoint.
+- Linux (Ubuntu 22.04 / WSL2 recommended), conda (Miniconda), Python 3.10.
+- CPU is sufficient for this inference-only evaluation; no Isaac Sim or GPU is
+  required to reproduce the reported metrics.
+- The demo policy source and pretrained checkpoint are bundled in `navrl_demo/`,
+  so cloning this repository alone is enough — the upstream NavRL repository does
+  not have to be cloned.
 
-### 8.2 Get the code and environment
-
-1. Clone the upstream NavRL repository:
-
-```bash
-git clone https://github.com/Zhefan-Xu/NavRL.git
-cd NavRL
-```
-
-2. Create the deployment conda environment following the upstream instructions:
-
-```bash
-cd isaac-training
-bash setup_deployment.sh
-conda activate NavRL
-```
-
-3. Clone this course repository:
+### 8.2 Get the code
 
 ```bash
 git clone https://github.com/guozhining03-boop/navrl-multi-robot-navigation.git
+cd navrl-multi-robot-navigation
 ```
 
-4. Place `evaluate.py` and `scenarios.py` under `NavRL/homework/` (the layout
-   used for this project), or keep this repository's root and point the
-   `sys.path` entry in `evaluate.py` to the upstream `quick-demos/` folder.
-
-5. Put the released checkpoint at `quick-demos/ckpts/navrl_checkpoint.pt`.
-
-### 8.3 Install this project's dependencies
+### 8.3 Create the environment and install dependencies
 
 ```bash
+conda create -n NavRL python=3.10 -y
 conda activate NavRL
 pip install -r requirements.txt
 ```
 
-`requirements.txt` lists `numpy`, `matplotlib`, CPU `torch` and `pyyaml`; the
-remaining NavRL runtime packages are installed by `setup_deployment.sh`.
+On Linux, install the CPU PyTorch wheels explicitly if the default CUDA wheel is
+pulled in:
+
+```bash
+pip install torch==2.0.1 torchvision==0.15.2 --index-url https://download.pytorch.org/whl/cpu
+```
+
+`requirements.txt` pins the versions used to produce the reported metrics:
+`numpy`, `matplotlib`, `PyYAML`, `torch`/`torchvision`, and the
+`tensordict` / `torchrl` / `einops` RL stack used by the bundled policy.
+
+> Fallback: if you already have a local checkout of the upstream NavRL repo,
+> `evaluate.py` falls back to its `quick-demos/` folder; the bundled
+> `navrl_demo/` copy always takes priority.
 
 ### 8.4 Run the evaluation
 
+From the repository root:
+
 ```bash
-cd NavRL/homework   # or this repository root if you adjusted the path
 python evaluate.py --episodes 10 --steps 350
 ```
 

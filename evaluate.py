@@ -25,7 +25,10 @@ from matplotlib import cm
 from matplotlib.animation import FuncAnimation, PillowWriter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-for _p in (os.path.join(HERE, "..", "quick-demos"),
+# Prefer the bundled upstream demo in navrl_demo/ (self-contained repo);
+# fall back to a locally cloned upstream NavRL quick-demos folder.
+for _p in (os.path.join(HERE, "navrl_demo"),
+           os.path.join(HERE, "..", "quick-demos"),
            os.path.join(HERE, "..", "NavRL", "quick-demos"),
            os.path.expanduser("~/NavRL/quick-demos")):
     if os.path.isdir(_p):

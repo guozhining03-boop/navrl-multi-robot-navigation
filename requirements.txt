@@ -1,4 +1,15 @@
-numpy
-matplotlib
-torch
-pyyaml
+# Core numerical / plotting stack
+numpy==1.26.4
+matplotlib==3.10.9
+PyYAML==6.0.3
+
+# PyTorch (CPU build is sufficient for this inference-only evaluation).
+# On Linux install the CPU wheel with:
+#   pip install torch==2.0.1 torchvision==0.15.2 --index-url https://download.pytorch.org/whl/cpu
+torch==2.0.1
+torchvision==0.15.2
+
+# RL stack used by the bundled NavRL demo policy (navrl_demo/)
+tensordict==0.3.2
+torchrl==0.3.1
+einops==0.8.2
