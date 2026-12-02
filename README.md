@@ -27,7 +27,8 @@ the distance to the goal is below 0.3 m.
 *Demo: one episode per scenario, animated along the recorded trajectories.
 Gray filled circles are static obstacles, orange filled circles are the moving
 (dynamic) obstacles; stars are goals, squares are start positions, and the
-colored lines are the robot trajectories. A legend is shown under each figure.*
+colored lines are the robot trajectories. A red ✕ marks a robot that collided
+and stopped early; a legend is shown under each figure.*
 
 ## 2. Reward functions
 
@@ -209,7 +210,7 @@ were added in this repository, and where each change lives.
 
 | Upstream file | Role | Used in this repo |
 |---|---|---|
-| `quick-demos/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L38, L404 (`Agent`) |
+| `quick-demos/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L38, L414 (`Agent`) |
 | `quick-demos/utils.py` | `get_robot_state`, `get_ray_cast` observation builders | `evaluate.py` L37, L159–164 |
 | `quick-demos/ckpts/navrl_checkpoint.pt` | Released pretrained weights, loaded as-is; no retraining | `Agent` constructor |
 
@@ -222,7 +223,7 @@ real robot or ROS stack.
 | File | What it does | Key functions / lines |
 |---|---|---|
 | `scenarios.py` | Scenario and obstacle generator (no equivalent upstream file). Seeds the 6 robot start/goal pairs and the static / dynamic / mixed obstacle sets. | constants L8–15; `sample_static_obstacles` L18–35; `sample_dynamic_obstacles` L49–66; `robot_start_goal` L69–73; `build_scenario` L76–101 |
-| `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L41–48; `dyn_state_local` L51–78; `step_world` L81–91; `compute_reward` L94–114; `run_episode` L117–231; plotting functions L233–393; `main` L396–448 |
+| `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L41–48; `dyn_state_local` L51–78; `step_world` L81–91; `compute_reward` L94–114; `run_episode` L117–231; plotting functions L233–403; `main` L406–486 |
 | `tests/check_metrics.py` | Self-check over `results/metrics.json`: rates sum to 1, 60 runs per scenario, reward breakdown matches the total. | `main` L22–47 |
 
 ### 6.3 Adaptation changes versus the 3-D upstream
@@ -251,7 +252,7 @@ real robot or ROS stack.
   clearance ≥ 1.0 m (L18); 15 in the static scenario, 7 in the mixed scenario.
 - **Assembled:** `build_scenario` (L82–89), stored under `scenario["static"]`.
 - **Used in evaluation:** ray casting in `run_episode` (`evaluate.py`
-  L160–164), collision check (L173–176), and plotting (L267–268, L332–333).
+  L160–164), collision check (L173–176), and plotting (L267–268, L337–338).
 
 ### 7.2 Dynamic obstacles
 

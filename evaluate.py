@@ -269,10 +269,6 @@ def plot_trajectories(episodes, out_png):
                                 edgecolor="#6b7280", alpha=0.9))
         snaps = ep["dyn_snapshots"]
         if snaps:
-            n_dyn = len(snaps[0])
-            for k in range(n_dyn):
-                path = np.array([s[k] for s in snaps if k < len(s)])
-                ax.plot(path[:, 0], path[:, 1], color="#f59e0b", lw=0.7, alpha=0.5)
             for p in snaps[0]:
                 ax.add_patch(Circle((p[0], p[1]), 0.5, facecolor="#f59e0b",
                                     edgecolor="#d97706", alpha=0.55))
@@ -283,6 +279,12 @@ def plot_trajectories(episodes, out_png):
                     label=f"R{i+1}")
             ax.plot(goal[0], goal[1], "*", color=cmap(i), ms=9)
             ax.plot(tr[0, 0], tr[0, 1], "s", color=cmap(i), ms=5)
+            if ep["outcome"][i] == "collision":
+                ax.plot(tr[-1, 0], tr[-1, 1], "x", color="#dc2626",
+                        ms=9, mew=2.2)
+            elif ep["outcome"][i] == "timeout":
+                ax.plot(tr[-1, 0], tr[-1, 1], "o", color="#6b7280",
+                        ms=6, mfc="none")
         ax.set_xlim(-19, 19)
         ax.set_ylim(-19, 19)
         ax.set_aspect("equal")
@@ -301,6 +303,8 @@ def plot_trajectories(episodes, out_png):
         Line2D([0], [0], color="#1f77b4", lw=1.4, label="Robot"),
         Line2D([0], [0], marker="*", color="#111827", ls="", ms=9, label="Goal"),
         Line2D([0], [0], marker="s", color="#111827", ls="", ms=5, label="Start"),
+        Line2D([0], [0], marker="x", color="#dc2626", ls="", ms=9, mew=2.2,
+               label="Collision (stopped)"),
     ]
     axes[0].legend(handles=legend_handles, frameon=False, fontsize=8,
                    loc="lower left", ncol=2)
@@ -323,7 +327,8 @@ def plot_demo_gif(episodes, out_gif, fps=10, frame_step=3):
         max_len = max(max_len, max(len(t) for t in traj))
         cmap = cm.get_cmap("tab10", len(traj))
         data[kind] = {"traj": traj, "goals": ep["goals"], "static": ep["static"],
-                      "snaps": ep["dyn_snapshots"], "cmap": cmap}
+                      "snaps": ep["dyn_snapshots"], "cmap": cmap,
+                      "outcome": ep["outcome"]}
 
     def update(frame):
         for ax, kind in zip(axes, kinds):
@@ -344,6 +349,9 @@ def plot_demo_gif(episodes, out_gif, fps=10, frame_step=3):
                         color=d["cmap"](i), ms=5)
                 ax.plot(d["goals"][i][0], d["goals"][i][1], "*",
                         color=d["cmap"](i), ms=9)
+                if d["outcome"][i] == "collision" and frame >= len(tr) - 1:
+                    ax.plot(tr[-1, 0], tr[-1, 1], "x", color="#dc2626",
+                            ms=8, mew=2)
             ax.set_xlim(-19, 19)
             ax.set_ylim(-19, 19)
             ax.set_aspect("equal")
@@ -363,8 +371,10 @@ def plot_demo_gif(episodes, out_gif, fps=10, frame_step=3):
         Line2D([0], [0], color="#1f77b4", lw=1.3, label="Robot"),
         Line2D([0], [0], marker="*", color="#111827", ls="", ms=9, label="Goal"),
         Line2D([0], [0], marker="s", color="#111827", ls="", ms=5, label="Start"),
+        Line2D([0], [0], marker="x", color="#dc2626", ls="", ms=8, mew=2,
+               label="Collision (stopped)"),
     ]
-    fig.legend(handles=legend_handles, loc="lower center", ncol=5,
+    fig.legend(handles=legend_handles, loc="lower center", ncol=6,
                frameon=False, fontsize=8)
     fig.tight_layout()
     anim.save(out_gif, writer=PillowWriter(fps=fps))
