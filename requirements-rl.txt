@@ -1,0 +1,5 @@
+# RL stack for the bundled NavRL demo policy.
+# Installed with --no-deps by scripts/install_env.sh: the PyPI metadata pins a
+# newer torch, while this project runs the verified torch 2.0.1 combination.
+tensordict==0.3.2
+torchrl==0.3.1

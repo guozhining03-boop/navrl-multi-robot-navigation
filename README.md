@@ -186,7 +186,8 @@ be read from the provided files.
 ```
 navrl-multi-robot-navigation/
 ├── README.md            # this file
-├── requirements.txt     # Python dependencies
+├── requirements.txt     # normal Python dependencies
+├── requirements-rl.txt   # tensordict / torchrl (installed --no-deps)
 ├── params.py            # loads config/params.yaml
 ├── evaluate.py          # evaluation runner (metrics, breakdown, figures)
 ├── scenarios.py         # static / dynamic / mixed scenario builders
@@ -199,6 +200,7 @@ navrl-multi-robot-navigation/
 ├── config/
 │   └── params.yaml      # scenario and evaluation parameters
 ├── scripts/
+│   ├── install_env.sh     # install dependencies into the active environment
 │   ├── run_evaluation.sh  # run the evaluation and regenerate results/
 │   └── run_tests.sh       # run the metric self-check
 ├── tests/
@@ -243,8 +245,10 @@ robot or ROS stack.
 |---|---|---|
 | `config/params.yaml` | Centralized scenario and evaluation parameters (robot/obstacle counts, radii, speeds, thresholds, dt, seeds, episode count). | `scenario`, `eval` blocks |
 | `params.py` | Loads `config/params.yaml` into a dict shared by the scripts. | `load_params` |
+| `requirements-rl.txt` | Pinned `tensordict` / `torchrl` versions, installed with `--no-deps` (see §8.3). | — |
 | `scenarios.py` | Scenario and obstacle generator (no equivalent upstream file). Seeds the 6 robot start/goal pairs and the static / dynamic / mixed obstacle sets. | constants L10–19; `sample_static_obstacles` L22–39; `sample_dynamic_obstacles` L53–70; `robot_start_goal` L73–77; `build_scenario` L80–105 |
 | `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L44–53; `dyn_state_local` L56–85; `step_world` L86–98; `compute_reward` L99–121; `run_episode` L122–237; plotting functions L238–388; `main` L411–491 |
+| `scripts/install_env.sh` | Installs normal dependencies, then the RL stack with `--no-deps`, into the active environment. | — |
 | `scripts/run_evaluation.sh` | Entry point that runs `evaluate.py` from the repository root. | — |
 | `scripts/run_tests.sh` | Entry point that runs the self-check. | — |
 | `tests/check_metrics.py` | Self-check over `results/metrics.json`: rates sum to 1, 60 runs per scenario, reward breakdown matches the total. | `main` L22–47 |
@@ -316,19 +320,20 @@ cd navrl-multi-robot-navigation
 ```bash
 conda create -n NavRL python=3.10 -y
 conda activate NavRL
-pip install -r requirements.txt
-```
 
-On Linux, install the CPU PyTorch wheels explicitly if the default CUDA wheel is
-pulled in:
-
-```bash
+# On Linux, install the CPU PyTorch wheels first (avoids the large CUDA wheel):
 pip install torch==2.0.1 torchvision==0.15.2 --index-url https://download.pytorch.org/whl/cpu
+
+# Install the remaining dependencies, including the RL stack:
+bash scripts/install_env.sh
 ```
 
-`requirements.txt` pins the versions used to produce the reported metrics:
-`numpy`, `matplotlib`, `PyYAML`, `torch`/`torchvision`, and the
-`tensordict` / `torchrl` / `einops` RL stack used by the bundled policy.
+`requirements.txt` pins the normal dependencies used to produce the reported
+metrics (`numpy`, `matplotlib`, `PyYAML`, `einops`, `torch`/`torchvision`,
+`cloudpickle`, `packaging`). `requirements-rl.txt` pins `tensordict==0.3.2` and
+`torchrl==0.3.1`; `install_env.sh` installs them with `--no-deps`. Their PyPI
+metadata expects a newer torch, but the bundled upstream demo runs correctly on
+the verified torch 2.0.1 combination.
 
 > Fallback: if you already have a local checkout of the upstream NavRL repo,
 > `evaluate.py` falls back to its `quick-demos/` folder; the bundled

@@ -2,14 +2,17 @@
 numpy==1.26.4
 matplotlib==3.10.9
 PyYAML==6.0.3
+einops==0.8.2
+cloudpickle>=2.0.0
+packaging>=20.0
 
 # PyTorch (CPU build is sufficient for this inference-only evaluation).
-# On Linux install the CPU wheel with:
+# On Linux install the CPU wheel first with:
 #   pip install torch==2.0.1 torchvision==0.15.2 --index-url https://download.pytorch.org/whl/cpu
 torch==2.0.1
 torchvision==0.15.2
 
-# RL stack used by the bundled NavRL demo policy (navrl_demo/)
-tensordict==0.3.2
-torchrl==0.3.1
-einops==0.8.2
+# NOTE: tensordict / torchrl are in requirements-rl.txt and MUST be installed
+# with --no-deps. Their PyPI metadata expects a newer torch, but the bundled
+# upstream demo runs correctly on torch 2.0.1 (same combination as the upstream
+# source build). Use scripts/install_env.sh, which does this for you.
