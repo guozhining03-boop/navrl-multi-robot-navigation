@@ -24,6 +24,24 @@ policy.
 | Episode rollout loop | `evaluate.py::run_episode` L132–255 |
 | Demo animation export (GIF + MP4) | `evaluate.py::plot_demo_gif` L353, `plot_single_demo_gif` L422, `generate_demo_videos` L483–506 |
 
+**Where the code changed:** §6 lists which files are reused unchanged from
+upstream NavRL and which were added here; §7 shows where the static obstacles,
+dynamic obstacles, and the robot start/goal positions are defined in the code.
+
+### Quick start
+
+```bash
+git clone https://github.com/guozhining03-boop/navrl-multi-robot-navigation.git
+cd navrl-multi-robot-navigation
+conda create -n NavRL python=3.10 -y && conda activate NavRL
+pip install torch==2.0.1 torchvision==0.15.2 --index-url https://download.pytorch.org/whl/cpu
+bash scripts/install_env.sh
+python evaluate.py --episodes 10 --steps 350
+```
+
+Prerequisites and the full walk-through are in §8; all outputs are written to
+`results/` (metrics, figures, GIF/MP4 demos).
+
 ## 1. Scenarios
 
 | Scenario | Obstacles | Composition | What it tests |
