@@ -63,15 +63,16 @@ Gray filled circles are static obstacles, orange filled circles are the moving
 (dynamic) obstacles; stars are goals, squares are start positions, the faint
 gray rays are the LiDAR beams, and the colored lines are the robot trajectories.
 A red ✕ marks a robot that collided and stopped early; a legend is shown under
-each figure.*
+each figure. This combined clip uses the same randomised start/goal poses as the
+standalone clips below.*
 
 ### Random-pose demos
 
-Besides the evaluation episode above, one standalone animation is generated
-per scenario with a **fresh, distinct random start and goal for every robot**
-(seeds 300 / 301 / 302; the evaluation metrics in Section 3 still use the fixed
-two-line layout). The sampled coordinates and per-robot outcomes are saved in
-`results/demo_positions.json`.
+One animation per scenario is generated with a **fresh, distinct random start
+and goal for every robot** (seeds 300 / 301 / 302). This applies to the combined
+`demo.gif` / `demo.mp4` above and to the three standalone clips below; the
+evaluation metrics in Section 3 still use the fixed two-line layout. The sampled
+coordinates and per-robot outcomes are saved in `results/demo_positions.json`.
 
 | Static | Dynamic | Mixed |
 |---|---|---|
@@ -267,7 +268,7 @@ navrl-multi-robot-navigation/
     ├── trajectories.png
     ├── metrics_bar.png
     ├── reward_curve.png
-    ├── demo.gif         # animated demo of one episode per scenario (fixed layout)
+    ├── demo.gif         # combined animation, one random-pose episode per scenario
     ├── demo.mp4         # MP4 version of demo.gif
     ├── demo_static.gif  # standalone random-pose demo, static scenario
     ├── demo_static.mp4  # MP4 version of demo_static.gif
@@ -444,7 +445,7 @@ bash scripts/run_evaluation.sh
 ```
 
 Outputs are written to `results/` (`metrics.json`, `episodes.csv`, the three
-figures, the combined `demo.gif` / `demo.mp4`, the three standalone random-pose
+figures, the combined random-pose `demo.gif` / `demo.mp4`, the three standalone
 `demo_<scenario>.gif` / `.mp4` files, and `demo_positions.json`). MP4 export
 uses the ffmpeg binary bundled by `imageio-ffmpeg`; no system ffmpeg install is
 required. Parameters such as episode count, step limit, obstacle counts and

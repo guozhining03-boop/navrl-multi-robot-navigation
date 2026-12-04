@@ -505,16 +505,22 @@ def plot_single_demo_gif(ep, out_gif, title, fps=10, frame_step=3):
 
 
 def generate_demo_videos(agent, device, out_dir):
-    """One randomised-pose episode per scenario; export a standalone GIF and
-    record the sampled start/goal poses (seed, coordinates, outcome)."""
+    """One randomised-pose episode per scenario; export a standalone GIF/MP4
+    and record the sampled start/goal poses (seed, coordinates, outcome).
+
+    Returns the randomised episodes so the combined demo animation can reuse
+    them instead of the fixed-layout evaluation episode.
+    """
     titles = {"static": "Static obstacles - random start/goal",
               "dynamic": "Dynamic obstacles - random start/goal",
               "mixed": "Mixed obstacles - random start/goal"}
     positions = {}
+    demo_episodes = {}
     for kind, seed in DEMO_SEEDS.items():
         sc = build_scenario(kind, seed=seed, random_pose=True)
         ep = run_episode(agent, sc, seed=seed,
                          max_steps=_eval["max_steps"], device=device)
+        demo_episodes[kind] = ep
         plot_single_demo_gif(ep, os.path.join(out_dir, f"demo_{kind}.gif"),
                              titles[kind])
         positions[kind] = {
@@ -526,6 +532,7 @@ def generate_demo_videos(agent, device, out_dir):
         print(f"[demo] {kind} seed={seed} outcome={ep['outcome']}")
     with open(os.path.join(out_dir, "demo_positions.json"), "w") as f:
         json.dump(positions, f, indent=2)
+    return demo_episodes
 
 
 def plot_reward_curve(episodes, out_png):
@@ -631,8 +638,8 @@ def main():
     plot_metrics(stats, os.path.join(args.out, "metrics_bar.png"))
     plot_trajectories(episodes, os.path.join(args.out, "trajectories.png"))
     plot_reward_curve(episodes, os.path.join(args.out, "reward_curve.png"))
-    plot_demo_gif(episodes, os.path.join(args.out, "demo.gif"))
-    generate_demo_videos(agent, device, args.out)
+    demo_episodes = generate_demo_videos(agent, device, args.out)
+    plot_demo_gif(demo_episodes, os.path.join(args.out, "demo.gif"))
 
     print("\n=== summary (%.1f s) ===" % (time.time() - t0))
     print(json.dumps(stats, indent=2))
