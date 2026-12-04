@@ -71,28 +71,78 @@ def sample_dynamic_obstacles(rng, n, existing=None, clearance=1.0):
 
 
 def robot_start_goal(seed_shift=0.0):
+    """Fixed two-line layout used by the 10-episode evaluation protocol."""
     xs = np.linspace(-10.0, 10.0, N_ROBOTS) + seed_shift
     starts = [np.array([x, _sc["start_y"]]) for x in xs]
     goals = [np.array([x, _sc["goal_y"]]) for x in xs]
     return starts, goals
 
 
-def build_scenario(kind, seed=0):
-    """kind in {'static', 'dynamic', 'mixed'}"""
-    rng = np.random.default_rng(seed)
-    starts, goals = robot_start_goal(seed_shift=rng.uniform(-1.0, 1.0))
-    static, dynamic = [], []
+def random_start_goal(rng, obstacles, n=N_ROBOTS, tries=3000):
+    """Randomised start/goal poses for the demo episodes.
 
+    Starts are sampled in the bottom band, goals in the top band; a pose is
+    rejected if it falls inside an obstacle or too close to another pose.
+    """
+    obs = _centers(obstacles)
+    x0, x1 = _sc["pose_x_range"]
+    sy0, sy1 = _sc["start_band_y"]
+    gy0, gy1 = _sc["goal_band_y"]
+    margin = ROBOT_RADIUS + _sc["pose_clearance"]
+
+    def _sample_band(y0, y1, existing):
+        placed = []
+        for _ in range(n):
+            for _ in range(tries):
+                x = rng.uniform(x0, x1)
+                y = rng.uniform(y0, y1)
+                clear_obs = all(np.hypot(x - ox, y - oy) >= orr + margin
+                                for ox, oy, orr in obs)
+                clear_robot = all(np.hypot(x - px, y - py)
+                                  >= 2 * ROBOT_RADIUS + _sc["pose_clearance"]
+                                  for px, py in existing + placed)
+                if clear_obs and clear_robot:
+                    placed.append(np.array([x, y], dtype=float))
+                    break
+            else:
+                raise RuntimeError("failed to place a robot pose after %d tries" % tries)
+        return placed
+
+    starts = _sample_band(sy0, sy1, [])
+    goals = _sample_band(gy0, gy1, starts)
+    return starts, goals
+
+
+def _sample_obstacles(kind, rng):
     if kind == "static":
-        static = sample_static_obstacles(rng, N_OBSTACLES)
-    elif kind == "dynamic":
-        dynamic = sample_dynamic_obstacles(rng, N_OBSTACLES)
-    elif kind == "mixed":
+        return sample_static_obstacles(rng, N_OBSTACLES), []
+    if kind == "dynamic":
+        return [], sample_dynamic_obstacles(rng, N_OBSTACLES)
+    if kind == "mixed":
         n_static = N_OBSTACLES // 2
-        static = sample_static_obstacles(rng, n_static)
-        dynamic = sample_dynamic_obstacles(rng, N_OBSTACLES - n_static)
+        return (sample_static_obstacles(rng, n_static),
+                sample_dynamic_obstacles(rng, N_OBSTACLES - n_static))
+    raise ValueError(kind)
+
+
+def build_scenario(kind, seed=0, random_pose=False):
+    """kind in {'static', 'dynamic', 'mixed'}.
+
+    random_pose=False keeps the fixed two-line layout for the evaluation
+    protocol; random_pose=True samples distinct random start/goal poses used
+    by the demo animations.
+    """
+    rng = np.random.default_rng(seed)
+
+    if random_pose:
+        # Obstacles first so poses can be rejected against them.
+        static, dynamic = _sample_obstacles(kind, rng)
+        starts, goals = random_start_goal(rng, static + dynamic)
     else:
-        raise ValueError(kind)
+        # Original RNG order (seed shift before obstacle placement) so the
+        # 10-episode evaluation protocol reproduces the locked metrics.
+        starts, goals = robot_start_goal(seed_shift=rng.uniform(-1.0, 1.0))
+        static, dynamic = _sample_obstacles(kind, rng)
 
     return {
         "kind": kind,

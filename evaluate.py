@@ -51,6 +51,8 @@ GOAL_THRESHOLD = _eval["goal_threshold"]
 SAFE_MARGIN = _eval["safe_margin"]          # collision radius used by the training env
 ROBOT_RADIUS = PARAMS["scenario"]["robot_radius"]
 SEED_BASE = _eval["seed_base"]
+# Dedicated seeds for the randomised-pose demo animations (one per scenario).
+DEMO_SEEDS = {"static": 300, "dynamic": 301, "mixed": 302}
 
 
 def dyn_state_local(pos, agents_pos, agents_vel, direction, device,
@@ -350,6 +352,7 @@ def plot_demo_gif(episodes, out_gif, fps=10, frame_step=3):
             for i, tr in enumerate(d["traj"]):
                 upto = min(frame + 1, len(tr))
                 ax.plot(tr[:upto, 0], tr[:upto, 1], color=d["cmap"](i), lw=1.3)
+                ax.plot(tr[0, 0], tr[0, 1], "s", color=d["cmap"](i), ms=5)
                 ax.plot(tr[upto - 1, 0], tr[upto - 1, 1], "o",
                         color=d["cmap"](i), ms=5)
                 ax.plot(d["goals"][i][0], d["goals"][i][1], "*",
@@ -384,6 +387,91 @@ def plot_demo_gif(episodes, out_gif, fps=10, frame_step=3):
     fig.tight_layout()
     anim.save(out_gif, writer=PillowWriter(fps=fps))
     plt.close(fig)
+
+
+def plot_single_demo_gif(ep, out_gif, title, fps=10, frame_step=3):
+    """Animate one randomised-pose episode on its own axes."""
+    traj = [np.array(tr) for tr in ep["traj"]]
+    goals = ep["goals"]
+    static = ep["static"]
+    snaps = ep["dyn_snapshots"]
+    outcome = ep["outcome"]
+    cmap = cm.get_cmap("tab10", len(traj))
+    max_len = max(len(t) for t in traj)
+
+    fig, ax = plt.subplots(figsize=(6.2, 5.6), dpi=100)
+
+    def update(frame):
+        ax.clear()
+        for ox, oy, orr in static:
+            ax.add_patch(Circle((ox, oy), orr, facecolor="#9ca3af",
+                                edgecolor="#6b7280", alpha=0.9))
+        if snaps:
+            snap = snaps[min(frame, len(snaps) - 1)]
+            for p in snap:
+                ax.add_patch(Circle((p[0], p[1]), 0.5, facecolor="#f59e0b",
+                                    edgecolor="#d97706", alpha=0.55))
+        for i, tr in enumerate(traj):
+            upto = min(frame + 1, len(tr))
+            ax.plot(tr[:upto, 0], tr[:upto, 1], color=cmap(i), lw=1.3)
+            ax.plot(tr[0, 0], tr[0, 1], "s", color=cmap(i), ms=6)  # start
+            ax.plot(tr[upto - 1, 0], tr[upto - 1, 1], "o",
+                    color=cmap(i), ms=5)
+            ax.plot(goals[i][0], goals[i][1], "*", color=cmap(i), ms=10)
+            if outcome[i] == "collision" and frame >= len(tr) - 1:
+                ax.plot(tr[-1, 0], tr[-1, 1], "x", color="#dc2626",
+                        ms=8, mew=2)
+        ax.set_xlim(-19, 19)
+        ax.set_ylim(-19, 19)
+        ax.set_aspect("equal")
+        ax.set_title(title, fontsize=11)
+        ax.set_xlabel("x position (m)")
+        ax.set_ylabel("y position (m)")
+        ax.grid(linestyle=":", alpha=0.35)
+        ax.spines[["top", "right"]].set_visible(False)
+
+    frames = list(range(0, max_len, frame_step))
+    anim = FuncAnimation(fig, update, frames=frames, interval=1000 / fps, repeat=False)
+    legend_handles = [
+        Circle((0, 0), facecolor="#9ca3af", edgecolor="#6b7280",
+               label="Static obstacle"),
+        Circle((0, 0), 0.5, facecolor="#f59e0b", edgecolor="#d97706",
+               alpha=0.55, label="Dynamic obstacle"),
+        Line2D([0], [0], color="#1f77b4", lw=1.3, label="Robot"),
+        Line2D([0], [0], marker="s", color="#111827", ls="", ms=6, label="Start"),
+        Line2D([0], [0], marker="*", color="#111827", ls="", ms=10, label="Goal"),
+        Line2D([0], [0], marker="x", color="#dc2626", ls="", ms=8, mew=2,
+               label="Collision (stopped)"),
+    ]
+    fig.legend(handles=legend_handles, loc="lower center", ncol=3,
+               frameon=False, fontsize=8)
+    fig.tight_layout()
+    anim.save(out_gif, writer=PillowWriter(fps=fps))
+    plt.close(fig)
+
+
+def generate_demo_videos(agent, device, out_dir):
+    """One randomised-pose episode per scenario; export a standalone GIF and
+    record the sampled start/goal poses (seed, coordinates, outcome)."""
+    titles = {"static": "Static obstacles - random start/goal",
+              "dynamic": "Dynamic obstacles - random start/goal",
+              "mixed": "Mixed obstacles - random start/goal"}
+    positions = {}
+    for kind, seed in DEMO_SEEDS.items():
+        sc = build_scenario(kind, seed=seed, random_pose=True)
+        ep = run_episode(agent, sc, seed=seed,
+                         max_steps=_eval["max_steps"], device=device)
+        plot_single_demo_gif(ep, os.path.join(out_dir, f"demo_{kind}.gif"),
+                             titles[kind])
+        positions[kind] = {
+            "seed": seed,
+            "starts": [[round(float(x), 2), round(float(y), 2)] for x, y in sc["starts"]],
+            "goals": [[round(float(x), 2), round(float(y), 2)] for x, y in sc["goals"]],
+            "outcome": ep["outcome"],
+        }
+        print(f"[demo] {kind} seed={seed} outcome={ep['outcome']}")
+    with open(os.path.join(out_dir, "demo_positions.json"), "w") as f:
+        json.dump(positions, f, indent=2)
 
 
 def plot_reward_curve(episodes, out_png):
@@ -482,6 +570,7 @@ def main():
     plot_trajectories(episodes, os.path.join(args.out, "trajectories.png"))
     plot_reward_curve(episodes, os.path.join(args.out, "reward_curve.png"))
     plot_demo_gif(episodes, os.path.join(args.out, "demo.gif"))
+    generate_demo_videos(agent, device, args.out)
 
     print("\n=== summary (%.1f s) ===" % (time.time() - t0))
     print(json.dumps(stats, indent=2))

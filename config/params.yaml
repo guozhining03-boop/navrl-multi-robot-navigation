@@ -14,8 +14,12 @@ scenario:
   dyn_speed_min: 0.5           # dynamic obstacle speed range (m/s)
   dyn_speed_max: 1.5
   robot_radius: 0.3
-  start_y: -18.0               # robot start line (m)
-  goal_y: 18.0                 # goal line (m)
+  start_y: -18.0               # robot start line (m), fixed-pose eval episodes
+  goal_y: 18.0                 # goal line (m), fixed-pose eval episodes
+  pose_x_range: [-12.0, 12.0]  # random demo: start/goal x range (m)
+  start_band_y: [-18.0, -14.0] # random demo: start y band (m)
+  goal_band_y: [14.0, 18.0]    # random demo: goal y band (m)
+  pose_clearance: 1.0           # min gap of a robot pose to obstacles/other robots (m)
 
 eval:
   dt: 0.1                      # simulation step (s)

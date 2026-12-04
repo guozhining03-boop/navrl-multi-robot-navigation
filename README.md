@@ -30,6 +30,18 @@ Gray filled circles are static obstacles, orange filled circles are the moving
 colored lines are the robot trajectories. A red ✕ marks a robot that collided
 and stopped early; a legend is shown under each figure.*
 
+### Random-pose demos
+
+Besides the evaluation episode above, one standalone animation is generated
+per scenario with a **fresh, distinct random start and goal for every robot**
+(seeds 300 / 301 / 302; the evaluation metrics in Section 3 still use the fixed
+two-line layout). The sampled coordinates and per-robot outcomes are saved in
+`results/demo_positions.json`.
+
+| Static | Dynamic | Mixed |
+|---|---|---|
+| ![Static random-pose demo](results/demo_static.gif) | ![Dynamic random-pose demo](results/demo_dynamic.gif) | ![Mixed random-pose demo](results/demo_mixed.gif) |
+
 ## 2. Reward functions
 
 The reward is computed once per step in the NavRL environment
@@ -58,7 +70,7 @@ r_t = R_vel + 1.0 + 1.0·R_static + 1.0·R_dyn - 0.1·P_smooth - 8.0·P_height
 > **Where the code lives:** the quoted lines come from the upstream NavRL
 > environment `env.py` (linked in the table header). This repository re-implements
 > the same dense reward in `compute_reward()` of [`evaluate.py`](evaluate.py)
-> (L99–121); the height penalty is inactive in the 2-D adaptation.
+> (L101–123); the height penalty is inactive in the 2-D adaptation.
 
 `R_g` (reach-goal +10), `R_c` (collision -0.5) and `R_to` (timeout -10) are
 commented out / missing in this code base, so they contribute 0.00. The reward
@@ -68,7 +80,9 @@ the robot keeps collecting positive reward.
 ## 3. Evaluation protocol and metrics
 
 **Protocol:** 10 episodes per scenario × 6 robots = **60 robot runs per scenario**
-(180 in total), seeds 100–109, identical start/goal layout. A run ends at the
+(180 in total), seeds 100–109, fixed two-line start/goal layout. The
+random-pose demo animations in Section 1 are separate episodes and do not
+change these metrics. A run ends at the
 goal (success), on any collision (collision), or at the 350-step limit (timeout).
 Collision radius: 0.3 m to an obstacle, 0.6 m robot-to-robot.
 
@@ -211,7 +225,11 @@ navrl-multi-robot-navigation/
     ├── trajectories.png
     ├── metrics_bar.png
     ├── reward_curve.png
-    └── demo.gif           # animated demo of one episode per scenario
+    ├── demo.gif         # animated demo of one episode per scenario (fixed layout)
+    ├── demo_static.gif  # standalone random-pose demo, static scenario
+    ├── demo_dynamic.gif # standalone random-pose demo, dynamic scenario
+    ├── demo_mixed.gif   # standalone random-pose demo, mixed scenario
+    └── demo_positions.json  # sampled start/goal coordinates, seeds, outcomes
 ```
 
 ## 6. Code changes report
@@ -230,9 +248,9 @@ and the upstream MIT license is retained in `navrl_demo/LICENSE`.
 
 | Bundled file | Role | Used in this repo |
 |---|---|---|
-| `navrl_demo/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L40, L419 (`Agent`) |
+| `navrl_demo/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L40, L507 (`Agent`) |
 | `navrl_demo/ppo.py` | PPO model definition imported by `agent.py` | transitively via `Agent` |
-| `navrl_demo/utils.py` | `get_robot_state`, `get_ray_cast` observation builders and network modules | `evaluate.py` L39, L164–169 |
+| `navrl_demo/utils.py` | `get_robot_state`, `get_ray_cast` observation builders and network modules | `evaluate.py` L39, L166–167 |
 | `navrl_demo/ckpts/navrl_checkpoint.pt` | Released pretrained weights, loaded as-is; no retraining | `Agent` constructor |
 
 The upstream `ros1/` and `ros2/` deployment packages are **not** reproduced here:
@@ -246,8 +264,8 @@ robot or ROS stack.
 | `config/params.yaml` | Centralized scenario and evaluation parameters (robot/obstacle counts, radii, speeds, thresholds, dt, seeds, episode count). | `scenario`, `eval` blocks |
 | `params.py` | Loads `config/params.yaml` into a dict shared by the scripts. | `load_params` |
 | `requirements-rl.txt` | Pinned `tensordict` / `torchrl` versions, installed with `--no-deps` (see §8.3). | — |
-| `scenarios.py` | Scenario and obstacle generator (no equivalent upstream file). Seeds the 6 robot start/goal pairs and the static / dynamic / mixed obstacle sets. | constants L10–19; `sample_static_obstacles` L22–39; `sample_dynamic_obstacles` L53–70; `robot_start_goal` L73–77; `build_scenario` L80–105 |
-| `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L44–53; `dyn_state_local` L56–85; `step_world` L86–98; `compute_reward` L99–121; `run_episode` L122–237; plotting functions L238–388; `main` L411–491 |
+| `scenarios.py` | Scenario and obstacle generator (no equivalent upstream file). Seeds the 6 robot start/goal pairs and the static / dynamic / mixed obstacle sets. | constants L10–19; `sample_static_obstacles` L22–39; `sample_dynamic_obstacles` L53–70; `robot_start_goal` L73–79; `random_start_goal` L81–114; `build_scenario` L128–152 |
+| `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L44–55; `dyn_state_local` L58–87; `step_world` L88–100; `compute_reward` L101–123; `run_episode` L124–239; plotting and demo export L240–498; `main` L499–end |
 | `scripts/install_env.sh` | Installs normal dependencies, then the RL stack with `--no-deps`, into the active environment. | — |
 | `scripts/run_evaluation.sh` | Entry point that runs `evaluate.py` from the repository root. | — |
 | `scripts/run_tests.sh` | Entry point that runs the self-check. | — |
@@ -259,13 +277,13 @@ robot or ROS stack.
   coordinates are set to 0, and the altitude penalty `P_height` is inactive
   (see Section 2).
 - **Local-frame rotation for dynamic obstacles:** re-implemented explicitly in
-  `dyn_state_local` (`evaluate.py` L56–85) to avoid a batch-wise
+  `dyn_state_local` (`evaluate.py` L58–87) to avoid a batch-wise
   division-by-zero in the upstream `utils.vec_to_new_frame`.
 - **Dynamic obstacle motion:** simulated in this repo by `step_world`
-  (`evaluate.py` L86–98), constant velocity with reflection at the ±18 m
+  (`evaluate.py` L88–100), constant velocity with reflection at the ±18 m
   boundary; in the upstream this motion runs inside Isaac Sim.
 - **Reward accumulation:** recomputed in NumPy in `compute_reward`
-  (`evaluate.py` L99–121) so each reward term can be reported separately; the
+  (`evaluate.py` L101–123) so each reward term can be reported separately; the
   weights match upstream `env.py` (L575).
 - **No retraining:** the released checkpoint weights are loaded unchanged; this
   repository runs inference and evaluation only.
@@ -279,9 +297,9 @@ robot or ROS stack.
   `[-15, 15]` m (`region_min/max`), radius 0.3–0.5 m
   (`static_radius_min/max`), mutual clearance ≥ 1.0 m (`static_clearance`);
   15 in the static scenario, 7 in the mixed scenario.
-- **Assembled:** `build_scenario` (L80–105), stored under `scenario["static"]`.
+- **Assembled:** `build_scenario` (L128–152), stored under `scenario["static"]`.
 - **Used in evaluation:** ray casting in `run_episode` (`evaluate.py`
-  L164–169), collision check (L177–180), and plotting (L272–273, L342–343).
+  L167–172), collision check (L178–189), and plotting (L275, L344–345).
 
 ### 7.2 Dynamic obstacles
 
@@ -291,11 +309,35 @@ robot or ROS stack.
   (`dyn_speed_min/max`), initial position in `[-15, 15]` m; the reflection
   boundary is `dyn_bound = 18.0` m. 15 in the dynamic scenario, 8 in the mixed
   scenario.
-- **Motion:** `evaluate.py::step_world` (L86–98), constant velocity with
+- **Motion:** `evaluate.py::step_world` (L88–100), constant velocity with
   boundary reflection.
-- **Observation:** `dyn_state_local` (L56–85), 5 nearest moving obstacles,
-  10-dim vector each.
-- **Animation snapshots:** recorded every step in `run_episode` (L219).
+- **Observation:** `dyn_state_local` (L58–87). Per robot, the **5 nearest
+  moving obstacles** are selected (`dyn_max_num: 5` in `config/params.yaml`)
+  and encoded as a 10-dim vector each; these are the only dynamic objects the
+  policy reasons about, and are a separate set from the 15 obstacles in the
+  scene.
+- **Animation snapshots:** recorded every step in `run_episode` (L221).
+
+### 7.3 Robot start and goal positions
+
+- **Initial position (start):**
+  - Fixed evaluation layout: `scenarios.py::robot_start_goal` (L73–79); the
+    start list is built on L76, `starts = [np.array([x, _sc["start_y"]]) ...]`.
+  - Random demo layout: `scenarios.py::random_start_goal` (L81–114); the
+    helper `_sample_band` is L93–109 and the start list is L111.
+- **Final position (goal):**
+  - Fixed evaluation layout: the same `robot_start_goal`; the goal list is
+    built on L77, `goals = [np.array([x, _sc["goal_y"]]) ...]`.
+  - Random demo layout: the same `random_start_goal`; the goal list is L112
+    (second `_sample_band` call, top band).
+- **Assembled into the scenario:** `build_scenario` (L128–152) — fixed branch
+  L144, random branch L139–140.
+- **Consumed by the rollout:** `run_episode` copies the starts into
+  `positions` and the goals into `goals` (`evaluate.py` L129, L131); each
+  robot tracks its own goal at L156–157.
+- **Demo seeds and coordinates:** fixed in `evaluate.py::DEMO_SEEDS` (L55,
+  seeds 300 / 301 / 302); the sampled coordinates and outcomes are exported
+  to `results/demo_positions.json` by `generate_demo_videos` (L453–476).
 
 ## 8. Setup and run
 
@@ -354,8 +396,10 @@ bash scripts/run_evaluation.sh
 ```
 
 Outputs are written to `results/` (`metrics.json`, `episodes.csv`, the three
-figures and the demo animation). Parameters such as episode count, step limit,
-obstacle counts and speeds are in `config/params.yaml`.
+figures, the combined `demo.gif`, the three standalone random-pose
+`demo_<scenario>.gif` files, and `demo_positions.json`). Parameters such as
+episode count, step limit, obstacle counts and speeds are in
+`config/params.yaml`.
 
 ### 8.5 Run the self-check
 
