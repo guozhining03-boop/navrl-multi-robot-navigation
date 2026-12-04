@@ -1,8 +1,6 @@
 # NavRL-based Multi-Robot Navigation — Course Project
 
 **Author:** GUO ZHINING (20263310)
-**Course:** Machine Learning 6
-**Date:** 11 Nov 2026
 
 This project evaluates the released **pretrained NavRL** policy on 6 robots and
 15 obstacles across three scenario types (static, dynamic, mixed). Per the
