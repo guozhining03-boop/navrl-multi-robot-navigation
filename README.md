@@ -266,6 +266,17 @@ a Beta (continuous) actor.
 | Actor | Linear 1 → α, β → IndependentBeta → action in [0, 1]³ → 2a · a_limit - a_limit → rotate to the world frame | command (v_x, v_y), |v| ≤ 2.0 m/s |
 | Critic | Linear 1 + ValueNorm | state value V(s) |
 
+![Policy network architecture](figures/fig1_network.png)
+
+*Figure 1. NavRL PPO policy network: the lidar and dynamic-obstacle encoders
+feed a 200-dim fusion layer, followed by the Beta actor and the value critic.*
+
+![Observation-action pipeline](figures/fig2_pipeline.png)
+
+*Figure 2. 2-D CPU evaluation wrapper: the environment state is packed into the
+policy tensors, the frozen policy issues a velocity command, and the world steps
+forward to the next state.*
+
 **Learning hyperparameters**
 
 | Hyperparameter | Value | Note |
@@ -295,6 +306,7 @@ was saved cannot be read from the provided files.
 ```
 navrl-multi-robot-navigation/
 ├── README.md            # this file
+├── NavRL_Course_Project_Report.docx  # written course report (metrics, analysis, limitations)
 ├── requirements.txt     # normal Python dependencies
 ├── requirements-rl.txt   # tensordict / torchrl (installed --no-deps)
 ├── params.py            # loads config/params.yaml
@@ -311,7 +323,11 @@ navrl-multi-robot-navigation/
 ├── scripts/
 │   ├── install_env.sh     # install dependencies into the active environment
 │   ├── run_evaluation.sh  # run the evaluation and regenerate results/
-│   └── run_tests.sh       # run the metric self-check
+│   ├── run_tests.sh       # run the metric self-check
+│   └── make_figures.py    # regenerate figures/fig1_network.png and fig2_pipeline.png
+├── figures/
+│   ├── fig1_network.png   # policy network architecture (Figure 1)
+│   └── fig2_pipeline.png  # observation-action pipeline (Figure 2)
 ├── tests/
 │   └── check_metrics.py  # self-check over results/metrics.json
 └── results/
@@ -373,6 +389,9 @@ robot or ROS stack.
 | `scripts/install_env.sh` | Installs normal dependencies, then the RL stack with `--no-deps`, into the active environment. | — |
 | `scripts/run_evaluation.sh` | Entry point that runs `evaluate.py` from the repository root. | — |
 | `scripts/run_tests.sh` | Entry point that runs the self-check. | — |
+| `scripts/make_figures.py` | Regenerates `figures/fig1_network.png` and `fig2_pipeline.png`. | — |
+| `figures/` | Policy architecture and observation–action pipeline diagrams (Figures 1–2). | — |
+| `NavRL_Course_Project_Report.docx` | Written course report: setup, metrics, per-term breakdown, failure analysis and limitations. | — |
 | `tests/check_metrics.py` | Self-check over `results/metrics.json`: rates sum to 1, 60 runs per scenario, reward breakdown matches the total. | `main` L22–47 |
 
 ### 6.3 Adaptation changes versus the 3-D upstream
