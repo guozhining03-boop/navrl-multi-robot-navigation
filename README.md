@@ -16,13 +16,13 @@ policy.
 
 | Looking for | File / function |
 |---|---|
-| Static obstacles generated | `scenarios.py::sample_static_obstacles` L22–39 |
+| Static obstacles generated | `scenarios.py::sample_static_obstacles` L23–40 |
 | Dynamic obstacles generated | `scenarios.py::sample_dynamic_obstacles` L54–71 |
-| Robot initial position (start) | `scenarios.py::robot_start_goal` L76 / `random_start_goal` L111 |
-| Robot final position (goal) | `scenarios.py::robot_start_goal` L77 / `random_start_goal` L112 |
-| Observation + 5-nearest dynamic packing | `evaluate.py::dyn_state_local` L66–95 |
-| Episode rollout loop | `evaluate.py::run_episode` L132–258 |
-| Demo animation export (GIF + MP4) | `evaluate.py::plot_demo_gif` L358, `plot_single_demo_gif` L436, `generate_demo_videos` L507–535 |
+| Robot initial position (start) | band: `robot_start_goal` L79 / `random_start_goal` L114; edge: `edge_start_goal` L119 |
+| Robot final position (goal) | band: `robot_start_goal` L80 / `random_start_goal` L115; edge: `edge_start_goal` L119 |
+| Observation + 5-nearest dynamic packing | `evaluate.py::dyn_state_local` L77–105 |
+| Episode rollout loop | `evaluate.py::run_episode` L143–270 |
+| Demo animation export (GIF + MP4) | `evaluate.py::plot_demo_gif` L369, `plot_single_demo_gif` L447, `generate_demo_videos` L518–545 |
 
 **Where the code changed:** §6 lists which files are reused unchanged from
 upstream NavRL and which were added here; §7 shows where the static obstacles,
@@ -104,7 +104,36 @@ The fast speed range is configured in `config/params.yaml`
 (`dyn_speed_fast_min/max`); obstacle speeds are sampled in
 `scenarios.py::sample_dynamic_obstacles` (L54–71, speed at L65), and the fast
 profile is selected by `build_scenario(..., fast_dynamic=True)`
-(`scenarios.py` L133–155, flag L133, speed range L142).
+(`scenarios.py` L181–214, flag L181, speed range L193).
+
+### Perimeter-edge layout demos
+
+Alongside the top/bottom band layout, a second pose variant places each
+robot's start and goal on **two different arena edges** (top / bottom / left /
+right), so approach directions vary: upward, downward, sideways, and diagonal.
+Six clips mirror the band set: three regular-speed clips (seeds 306 / 307 /
+308) and three high-speed obstacle clips (seeds 309 / 310 / 311). These are
+demo-only episodes and do not change the Section 3 metrics.
+
+| Static, edge | Dynamic, edge | Mixed, edge |
+|---|---|---|
+| ![Edge static](results/demo_edge_static.gif) | ![Edge dynamic](results/demo_edge_dynamic.gif) | ![Edge mixed](results/demo_edge_mixed.gif) |
+
+| Dynamic, edge, high speed | Mixed, edge, high speed | Dynamic, edge, high speed (2nd) |
+|---|---|---|
+| ![Edge fast dynamic](results/demo_edge_fast_dynamic.gif) | ![Edge fast mixed](results/demo_edge_fast_mixed.gif) | ![Edge fast dynamic 2](results/demo_edge_fast_dynamic_2.gif) |
+
+MP4 versions:
+[`demo_edge_static.mp4`](results/demo_edge_static.mp4),
+[`demo_edge_dynamic.mp4`](results/demo_edge_dynamic.mp4),
+[`demo_edge_mixed.mp4`](results/demo_edge_mixed.mp4),
+[`demo_edge_fast_dynamic.mp4`](results/demo_edge_fast_dynamic.mp4),
+[`demo_edge_fast_mixed.mp4`](results/demo_edge_fast_mixed.mp4),
+[`demo_edge_fast_dynamic_2.mp4`](results/demo_edge_fast_dynamic_2.mp4).
+
+The edge layout is sampled by `scenarios.py::edge_start_goal` (L119–179) and
+selected by `build_scenario(..., pose_mode="edge")`; the default `"band"` mode
+keeps the original top/bottom placement.
 
 ## 2. Reward functions
 
@@ -134,7 +163,7 @@ r_t = R_vel + 1.0 + 1.0·R_static + 1.0·R_dyn - 0.1·P_smooth - 8.0·P_height
 > **Where the code lives:** the quoted lines come from the upstream NavRL
 > environment `env.py` (linked in the table header). This repository re-implements
 > the same dense reward in `compute_reward()` of [`evaluate.py`](evaluate.py)
-> (L109–131); the height penalty is inactive in the 2-D adaptation.
+> (L120–141); the height penalty is inactive in the 2-D adaptation.
 
 `R_g` (reach-goal +10), `R_c` (collision -0.5) and `R_to` (timeout -10) are
 commented out / missing in this code base, so they contribute 0.00. The reward
@@ -301,6 +330,8 @@ navrl-multi-robot-navigation/
     ├── demo_fast_dynamic.gif / .mp4  # high-speed dynamic obstacle clip (seed 303)
     ├── demo_fast_mixed.gif / .mp4    # high-speed obstacle clip, mixed (seed 304)
     ├── demo_fast_dynamic_2.gif / .mp4 # high-speed dynamic obstacle clip (seed 305)
+    ├── demo_edge_static/dynamic/mixed.gif / .mp4  # edge-layout clips (seeds 306–308)
+    ├── demo_edge_fast_dynamic/mixed/dynamic_2.gif / .mp4  # edge layout, high speed (seeds 309–311)
     └── demo_positions.json  # sampled start/goal coordinates, seeds, outcomes
 ```
 
@@ -320,9 +351,9 @@ and the upstream MIT license is retained in `navrl_demo/LICENSE`.
 
 | Bundled file | Role | Used in this repo |
 |---|---|---|
-| `navrl_demo/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L48 (import), L568 (`Agent`) |
+| `navrl_demo/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L48 (import), L644 (`Agent`) |
 | `navrl_demo/ppo.py` | PPO model definition imported by `agent.py` | transitively via `Agent` |
-| `navrl_demo/utils.py` | `get_robot_state`, `get_ray_cast` observation builders and network modules | `evaluate.py` L47, L177–178 |
+| `navrl_demo/utils.py` | `get_robot_state`, `get_ray_cast` observation builders and network modules | `evaluate.py` L47, L188–189 |
 | `navrl_demo/ckpts/navrl_checkpoint.pt` | Released pretrained weights, loaded as-is; no retraining | `Agent` constructor |
 
 The upstream `ros1/` and `ros2/` deployment packages are **not** reproduced here:
@@ -336,8 +367,8 @@ robot or ROS stack.
 | `config/params.yaml` | Centralized scenario and evaluation parameters (robot/obstacle counts, radii, speeds, thresholds, dt, seeds, episode count). | `scenario`, `eval` blocks |
 | `params.py` | Loads `config/params.yaml` into a dict shared by the scripts. | `load_params` |
 | `requirements-rl.txt` | Pinned `tensordict` / `torchrl` versions, installed with `--no-deps` (see §8.3). | — |
-| `scenarios.py` | Scenario and obstacle generator (no equivalent upstream file). Seeds the 6 robot start/goal pairs and the static / dynamic / mixed obstacle sets. | constants L10–19; `sample_static_obstacles` L22–39; `sample_dynamic_obstacles` L54–71; `robot_start_goal` L73–79; `random_start_goal` L81–115; `build_scenario` L133–155 |
-| `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L50–63; `dyn_state_local` L66–95; `step_world` L96–108; `compute_reward` L109–131; `run_episode` L132–258; plotting and demo export L261–535; `main` L560–end |
+| `scenarios.py` | Scenario and obstacle generator (no equivalent upstream file). Seeds the 6 robot start/goal pairs and the static / dynamic / mixed obstacle sets. | constants L10–19; `sample_static_obstacles` L23–40; `sample_dynamic_obstacles` L54–71; `robot_start_goal` L76–81; `random_start_goal` L84–116; `edge_start_goal` L119–179; `build_scenario` L181–214 |
+| `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L50–63; `dyn_state_local` L77–105; `step_world` L107–118; `compute_reward` L120–141; `run_episode` L143–270; plotting and demo export L272–612; `main` L636–end |
 | `scripts/install_env.sh` | Installs normal dependencies, then the RL stack with `--no-deps`, into the active environment. | — |
 | `scripts/run_evaluation.sh` | Entry point that runs `evaluate.py` from the repository root. | — |
 | `scripts/run_tests.sh` | Entry point that runs the self-check. | — |
@@ -349,13 +380,13 @@ robot or ROS stack.
   coordinates are set to 0, and the altitude penalty `P_height` is inactive
   (see Section 2).
 - **Local-frame rotation for dynamic obstacles:** re-implemented explicitly in
-  `dyn_state_local` (`evaluate.py` L66–95) to avoid a batch-wise
+  `dyn_state_local` (`evaluate.py` L77–105) to avoid a batch-wise
   division-by-zero in the upstream `utils.vec_to_new_frame`.
 - **Dynamic obstacle motion:** simulated in this repo by `step_world`
-  (`evaluate.py` L96–108), constant velocity with reflection at the ±18 m
+  (`evaluate.py` L107–118), constant velocity with reflection at the ±18 m
   boundary; in the upstream this motion runs inside Isaac Sim.
 - **Reward accumulation:** recomputed in NumPy in `compute_reward`
-  (`evaluate.py` L109–131) so each reward term can be reported separately; the
+  (`evaluate.py` L120–141) so each reward term can be reported separately; the
   weights match upstream `env.py` (L575).
 - **Frozen checkpoint:** the released weights are loaded unchanged; this
   repository focuses on evaluation, reward decomposition and reproducible
@@ -365,14 +396,14 @@ robot or ROS stack.
 
 ### 7.1 Static obstacles
 
-- **Defined in:** `scenarios.py::sample_static_obstacles` (L22–39).
+- **Defined in:** `scenarios.py::sample_static_obstacles` (L23–40).
 - **Parameters:** in `config/params.yaml` (`scenario` block): arena
   `[-15, 15]` m (`region_min/max`), radius 0.3–0.5 m
   (`static_radius_min/max`), mutual clearance ≥ 1.0 m (`static_clearance`);
   15 in the static scenario, 7 in the mixed scenario.
-- **Assembled:** `build_scenario` (L128–152), stored under `scenario["static"]`.
+- **Assembled:** `build_scenario` (L181–214), stored under `scenario["static"]`.
 - **Used in evaluation:** ray casting in `run_episode` (`evaluate.py`
-  L177–178), collision check (L190–208), and plotting (L310, L380).
+  L188–189), collision check (L201–219), and plotting (L321, L391).
 
 ### 7.2 Dynamic obstacles
 
@@ -384,9 +415,9 @@ robot or ROS stack.
   scenario. The high-speed demo clips use a separate 1.5–2.5 m/s range
   (`dyn_speed_fast_min/max`, `FAST_VEL_RANGE` at `scenarios.py` L19), selected
   only via `build_scenario(..., fast_dynamic=True)`.
-- **Motion:** `evaluate.py::step_world` (L96–108), constant velocity with
+- **Motion:** `evaluate.py::step_world` (L107–118), constant velocity with
   boundary reflection.
-- **Observation:** `dyn_state_local` (L66–95). Per robot, the **5 nearest
+- **Observation:** `dyn_state_local` (L77–105). Per robot, the **5 nearest
   moving obstacles** are selected (`dyn_max_num: 5` in `config/params.yaml`)
   and encoded as a 10-dim vector each; these are the only dynamic objects the
   policy reasons about, and are a separate set from the 15 obstacles in the
@@ -397,23 +428,28 @@ robot or ROS stack.
 ### 7.3 Robot start and goal positions
 
 - **Initial position (start):**
-  - Fixed evaluation layout: `scenarios.py::robot_start_goal` (L73–79); the
-    start list is built on L76, `starts = [np.array([x, _sc["start_y"]]) ...]`.
-  - Random demo layout: `scenarios.py::random_start_goal` (L81–113); the
-    helper `_sample_band` is L93–109 and the start list is L111.
+  - Fixed evaluation layout: `scenarios.py::robot_start_goal` (L76–81); the
+    start list is built on L79, `starts = [np.array([x, _sc["start_y"]]) ...]`.
+  - Band demo layout: `scenarios.py::random_start_goal` (L84–116); the
+    helper `_sample_band` is L96–112 and the start list is L114.
+  - Edge demo layout: `scenarios.py::edge_start_goal` (L119–179); the start
+    point is drawn on one random perimeter edge.
 - **Final position (goal):**
   - Fixed evaluation layout: the same `robot_start_goal`; the goal list is
-    built on L77, `goals = [np.array([x, _sc["goal_y"]]) ...]`.
-  - Random demo layout: the same `random_start_goal`; the goal list is L112
+    built on L80, `goals = [np.array([x, _sc["goal_y"]]) ...]`.
+  - Band demo layout: the same `random_start_goal`; the goal list is L115
     (second `_sample_band` call, top band).
-- **Assembled into the scenario:** `build_scenario` (L133–155) — fixed branch
-  L151–152, random branch L146–147.
+  - Edge demo layout: the same `edge_start_goal`; the goal lies on a different
+    edge from its start (rejected if the two edges match).
+- **Assembled into the scenario:** `build_scenario` (L181–214) — fixed branch
+  L205–206, random branch L197–201; `pose_mode="edge"` selects the edge layout
+  at L198–199, otherwise the band layout at L201.
 - **Consumed by the rollout:** `run_episode` copies the starts into
-  `positions` and the goals into `goals` (`evaluate.py` L139, L141); each
-  robot tracks its own goal at L170.
+  `positions` and the goals into `goals` (`evaluate.py` L150, L152); each
+  robot tracks its own goal at L181.
 - **Demo seeds and coordinates:** fixed in `evaluate.py::DEMO_SEEDS` (L63,
   seeds 300 / 301 / 302); the sampled coordinates and outcomes are exported
-  to `results/demo_positions.json` by `generate_demo_videos` (L507–535).
+  to `results/demo_positions.json` by `generate_demo_videos` (L518–545).
 
 ## 8. Setup and run
 

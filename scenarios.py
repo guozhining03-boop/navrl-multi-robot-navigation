@@ -116,6 +116,54 @@ def random_start_goal(rng, obstacles, n=N_ROBOTS, tries=3000):
     return starts, goals
 
 
+def edge_start_goal(rng, obstacles, n=N_ROBOTS, tries=3000):
+    """Perimeter-edge poses: each robot's start and goal lie on two different
+    edges of the arena (top / bottom / left / right), giving varied approach
+    directions instead of the bottom-to-top band layout.
+    """
+    obs = _centers(obstacles)
+    margin = ROBOT_RADIUS + _sc["pose_clearance"]
+    edges = ("top", "bottom", "left", "right")
+    bound = 17.0
+
+    def _point(edge):
+        lo, hi = REGION_MIN, REGION_MAX
+        if edge == "top":
+            return np.array([rng.uniform(lo, hi), bound])
+        if edge == "bottom":
+            return np.array([rng.uniform(lo, hi), -bound])
+        if edge == "left":
+            return np.array([-bound, rng.uniform(lo, hi)])
+        return np.array([bound, rng.uniform(lo, hi)])
+
+    def _clear(pos, placed):
+        if any(np.hypot(pos[0] - ox, pos[1] - oy) < orr + margin
+               for ox, oy, orr in obs):
+            return False
+        return all(np.hypot(pos[0] - px, pos[1] - py)
+                   >= 2 * ROBOT_RADIUS + _sc["pose_clearance"]
+                   for px, py in placed)
+
+    starts, goals = [], []
+    for _ in range(n):
+        for _ in range(tries):
+            se = edges[int(rng.integers(0, 4))]
+            ge = edges[int(rng.integers(0, 4))]
+            if ge == se:
+                continue
+            sp, gp = _point(se), _point(ge)
+            if not _clear(sp, starts) or not _clear(gp, goals):
+                continue
+            if np.hypot(sp[0] - gp[0], sp[1] - gp[1]) < 2 * ROBOT_RADIUS + _sc["pose_clearance"]:
+                continue
+            starts.append(sp)
+            goals.append(gp)
+            break
+        else:
+            raise RuntimeError("failed to place an edge pose after %d tries" % tries)
+    return starts, goals
+
+
 def _sample_obstacles(kind, rng, speed_range=None):
     if kind == "static":
         return sample_static_obstacles(rng, N_OBSTACLES), []
@@ -130,13 +178,16 @@ def _sample_obstacles(kind, rng, speed_range=None):
     raise ValueError(kind)
 
 
-def build_scenario(kind, seed=0, random_pose=False, fast_dynamic=False):
+def build_scenario(kind, seed=0, random_pose=False, fast_dynamic=False,
+                   pose_mode="band"):
     """kind in {'static', 'dynamic', 'mixed'}.
 
     random_pose=False keeps the fixed two-line layout for the evaluation
     protocol; random_pose=True samples distinct random start/goal poses used
     by the demo animations. fast_dynamic=True uses the higher obstacle speed
     range for the high-speed demo clips only; it does not affect baseline eval.
+    pose_mode='band' keeps starts/goal on the top/bottom bands; 'edge' places
+    them on distinct perimeter edges.
     """
     rng = np.random.default_rng(seed)
     speed_range = FAST_VEL_RANGE if fast_dynamic else None
@@ -144,7 +195,10 @@ def build_scenario(kind, seed=0, random_pose=False, fast_dynamic=False):
     if random_pose:
         # Obstacles first so poses can be rejected against them.
         static, dynamic = _sample_obstacles(kind, rng, speed_range)
-        starts, goals = random_start_goal(rng, static + dynamic)
+        if pose_mode == "edge":
+            starts, goals = edge_start_goal(rng, static + dynamic)
+        else:
+            starts, goals = random_start_goal(rng, static + dynamic)
     else:
         # Original RNG order (seed shift before obstacle placement) so the
         # 10-episode evaluation protocol reproduces the locked metrics.

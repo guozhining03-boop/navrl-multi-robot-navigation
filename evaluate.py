@@ -66,6 +66,12 @@ DEMO_SEEDS = {"static": 300, "dynamic": 301, "mixed": 302}
 DEMO_FAST = [("dynamic", 303, "dynamic"),
              ("mixed", 304, "mixed"),
              ("dynamic", 305, "dynamic_2")]
+# Perimeter-edge layout clips: regular speed, one per scenario.
+EDGE_SEEDS = {"static": 306, "dynamic": 307, "mixed": 308}
+# Perimeter-edge layout, high-speed obstacle clips.
+EDGE_FAST = [("dynamic", 309, "dynamic"),
+             ("mixed", 310, "mixed"),
+             ("dynamic", 311, "dynamic_2")]
 
 
 def dyn_state_local(pos, agents_pos, agents_vel, direction, device,
@@ -565,6 +571,46 @@ def generate_fast_demo_videos(agent, device, out_dir, positions):
     positions["fast"] = fast
 
 
+def generate_edge_videos(agent, device, out_dir, positions, fast=False):
+    """Perimeter-edge layout clips (starts/goals on distinct arena edges).
+
+    Mirrors the band-layout clips: regular speed when fast=False, high-speed
+    obstacle profile when fast=True. Demo-only; does not feed Section 3 metrics.
+    """
+    base_titles = {"static": "Static obstacles - edge layout",
+                   "dynamic": "Dynamic obstacles - edge layout",
+                   "mixed": "Mixed obstacles - edge layout"}
+    fast_titles = {"dynamic": "Dynamic obstacles - high speed, edge layout",
+                   "mixed": "Mixed obstacles - high speed, edge layout"}
+    bundle = {}
+
+    def _record(kind, seed, tag_out, prefix):
+        sc = build_scenario(kind, seed=seed, random_pose=True,
+                            fast_dynamic=fast, pose_mode="edge")
+        ep = run_episode(agent, sc, seed=seed,
+                         max_steps=_eval["max_steps"], device=device)
+        title = (fast_titles if fast else base_titles)[kind]
+        plot_single_demo_gif(ep, os.path.join(out_dir, f"{prefix}{tag_out}.gif"),
+                             title)
+        bundle[tag_out] = {
+            "scenario": kind,
+            "seed": seed,
+            "starts": [[round(float(x), 2), round(float(y), 2)] for x, y in sc["starts"]],
+            "goals": [[round(float(x), 2), round(float(y), 2)] for x, y in sc["goals"]],
+            "outcome": ep["outcome"],
+        }
+        print(f"[demo-edge{'-fast' if fast else ''}] {kind} seed={seed} "
+              f"outcome={ep['outcome']}")
+
+    if fast:
+        for kind, seed, tag_out in EDGE_FAST:
+            _record(kind, seed, tag_out, "demo_edge_fast_")
+    else:
+        for kind, seed in EDGE_SEEDS.items():
+            _record(kind, seed, kind, "demo_edge_")
+    positions["edge_fast" if fast else "edge"] = bundle
+
+
 def plot_reward_curve(episodes, out_png):
     fig, ax = plt.subplots(figsize=(8, 4.2), dpi=150)
     colors = {"static": "#2f6f4e", "dynamic": "#b45309", "mixed": "#4b5563"}
@@ -670,6 +716,8 @@ def main():
     plot_reward_curve(episodes, os.path.join(args.out, "reward_curve.png"))
     demo_episodes, positions = generate_demo_videos(agent, device, args.out)
     generate_fast_demo_videos(agent, device, args.out, positions)
+    generate_edge_videos(agent, device, args.out, positions, fast=False)
+    generate_edge_videos(agent, device, args.out, positions, fast=True)
     with open(os.path.join(args.out, "demo_positions.json"), "w") as f:
         json.dump(positions, f, indent=2)
     plot_demo_gif(demo_episodes, os.path.join(args.out, "demo.gif"))
