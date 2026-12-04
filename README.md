@@ -17,7 +17,7 @@ policy.
 | Looking for | File / function |
 |---|---|
 | Static obstacles generated | `scenarios.py::sample_static_obstacles` L22–39 |
-| Dynamic obstacles generated | `scenarios.py::sample_dynamic_obstacles` L53–70 |
+| Dynamic obstacles generated | `scenarios.py::sample_dynamic_obstacles` L54–71 |
 | Robot initial position (start) | `scenarios.py::robot_start_goal` L76 / `random_start_goal` L111 |
 | Robot final position (goal) | `scenarios.py::robot_start_goal` L77 / `random_start_goal` L112 |
 | Observation + 5-nearest dynamic packing | `evaluate.py::dyn_state_local` L66–95 |
@@ -83,6 +83,28 @@ MP4 versions of the same clips:
 [`demo_dynamic.mp4`](results/demo_dynamic.mp4),
 [`demo_mixed.mp4`](results/demo_mixed.mp4); the combined episode is
 [`demo.mp4`](results/demo.mp4) (GIF previews are shown inline above).
+
+### High-speed dynamic obstacle demos
+
+Three extra clips run with a **faster moving-obstacle profile**: dynamic
+obstacles move at **1.5–2.5 m/s**, versus 0.5–1.5 m/s in the baseline demos
+and evaluation. Seeds 303 / 304 / 305 use the same random start/goal poses;
+these are demo-only episodes and do not change the Section 3 metrics.
+
+| Dynamic, high speed | Mixed, high speed | Dynamic, high speed (2nd run) |
+|---|---|---|
+| ![Fast dynamic](results/demo_fast_dynamic.gif) | ![Fast mixed](results/demo_fast_mixed.gif) | ![Fast dynamic 2](results/demo_fast_dynamic_2.gif) |
+
+MP4 versions:
+[`demo_fast_dynamic.mp4`](results/demo_fast_dynamic.mp4),
+[`demo_fast_mixed.mp4`](results/demo_fast_mixed.mp4),
+[`demo_fast_dynamic_2.mp4`](results/demo_fast_dynamic_2.mp4).
+
+The fast speed range is configured in `config/params.yaml`
+(`dyn_speed_fast_min/max`); obstacle speeds are sampled in
+`scenarios.py::sample_dynamic_obstacles` (L54–71, speed at L65), and the fast
+profile is selected by `build_scenario(..., fast_dynamic=True)`
+(`scenarios.py` L133–155, flag L133, speed range L142).
 
 ## 2. Reward functions
 
@@ -276,6 +298,9 @@ navrl-multi-robot-navigation/
     ├── demo_dynamic.mp4 # MP4 version of demo_dynamic.gif
     ├── demo_mixed.gif   # standalone random-pose demo, mixed scenario
     ├── demo_mixed.mp4   # MP4 version of demo_mixed.gif
+    ├── demo_fast_dynamic.gif / .mp4  # high-speed dynamic obstacle clip (seed 303)
+    ├── demo_fast_mixed.gif / .mp4    # high-speed obstacle clip, mixed (seed 304)
+    ├── demo_fast_dynamic_2.gif / .mp4 # high-speed dynamic obstacle clip (seed 305)
     └── demo_positions.json  # sampled start/goal coordinates, seeds, outcomes
 ```
 
@@ -311,7 +336,7 @@ robot or ROS stack.
 | `config/params.yaml` | Centralized scenario and evaluation parameters (robot/obstacle counts, radii, speeds, thresholds, dt, seeds, episode count). | `scenario`, `eval` blocks |
 | `params.py` | Loads `config/params.yaml` into a dict shared by the scripts. | `load_params` |
 | `requirements-rl.txt` | Pinned `tensordict` / `torchrl` versions, installed with `--no-deps` (see §8.3). | — |
-| `scenarios.py` | Scenario and obstacle generator (no equivalent upstream file). Seeds the 6 robot start/goal pairs and the static / dynamic / mixed obstacle sets. | constants L10–19; `sample_static_obstacles` L22–39; `sample_dynamic_obstacles` L53–70; `robot_start_goal` L73–79; `random_start_goal` L81–114; `build_scenario` L128–152 |
+| `scenarios.py` | Scenario and obstacle generator (no equivalent upstream file). Seeds the 6 robot start/goal pairs and the static / dynamic / mixed obstacle sets. | constants L10–19; `sample_static_obstacles` L22–39; `sample_dynamic_obstacles` L54–71; `robot_start_goal` L73–79; `random_start_goal` L81–115; `build_scenario` L133–155 |
 | `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L50–63; `dyn_state_local` L66–95; `step_world` L96–108; `compute_reward` L109–131; `run_episode` L132–258; plotting and demo export L261–535; `main` L560–end |
 | `scripts/install_env.sh` | Installs normal dependencies, then the RL stack with `--no-deps`, into the active environment. | — |
 | `scripts/run_evaluation.sh` | Entry point that runs `evaluate.py` from the repository root. | — |
@@ -351,12 +376,14 @@ robot or ROS stack.
 
 ### 7.2 Dynamic obstacles
 
-- **Defined in:** `scenarios.py::sample_dynamic_obstacles` (L53–70).
+- **Defined in:** `scenarios.py::sample_dynamic_obstacles` (L54–71).
 - **Parameters:** in `config/params.yaml` (`scenario` block): radius 0.5 m
   (`dyn_radius`), speed 0.5–1.5 m/s with a random heading
   (`dyn_speed_min/max`), initial position in `[-15, 15]` m; the reflection
   boundary is `dyn_bound = 18.0` m. 15 in the dynamic scenario, 8 in the mixed
-  scenario.
+  scenario. The high-speed demo clips use a separate 1.5–2.5 m/s range
+  (`dyn_speed_fast_min/max`, `FAST_VEL_RANGE` at `scenarios.py` L19), selected
+  only via `build_scenario(..., fast_dynamic=True)`.
 - **Motion:** `evaluate.py::step_world` (L96–108), constant velocity with
   boundary reflection.
 - **Observation:** `dyn_state_local` (L66–95). Per robot, the **5 nearest
@@ -372,15 +399,15 @@ robot or ROS stack.
 - **Initial position (start):**
   - Fixed evaluation layout: `scenarios.py::robot_start_goal` (L73–79); the
     start list is built on L76, `starts = [np.array([x, _sc["start_y"]]) ...]`.
-  - Random demo layout: `scenarios.py::random_start_goal` (L81–114); the
+  - Random demo layout: `scenarios.py::random_start_goal` (L81–113); the
     helper `_sample_band` is L93–109 and the start list is L111.
 - **Final position (goal):**
   - Fixed evaluation layout: the same `robot_start_goal`; the goal list is
     built on L77, `goals = [np.array([x, _sc["goal_y"]]) ...]`.
   - Random demo layout: the same `random_start_goal`; the goal list is L112
     (second `_sample_band` call, top band).
-- **Assembled into the scenario:** `build_scenario` (L128–152) — fixed branch
-  L144, random branch L139–140.
+- **Assembled into the scenario:** `build_scenario` (L133–155) — fixed branch
+  L151–152, random branch L146–147.
 - **Consumed by the rollout:** `run_episode` copies the starts into
   `positions` and the goals into `goals` (`evaluate.py` L139, L141); each
   robot tracks its own goal at L170.

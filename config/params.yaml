@@ -11,8 +11,10 @@ scenario:
   static_radius_max: 0.5
   static_clearance: 1.0        # min gap between static obstacles (m)
   dyn_radius: 0.5              # dynamic obstacle radius (m)
-  dyn_speed_min: 0.5           # dynamic obstacle speed range (m/s)
+  dyn_speed_min: 0.5           # dynamic obstacle speed range, baseline eval (m/s)
   dyn_speed_max: 1.5
+  dyn_speed_fast_min: 1.5      # high-speed demo clips only (m/s); not used by baseline eval
+  dyn_speed_fast_max: 2.5
   robot_radius: 0.3
   start_y: -18.0               # robot start line (m), fixed-pose eval episodes
   goal_y: 18.0                 # goal line (m), fixed-pose eval episodes

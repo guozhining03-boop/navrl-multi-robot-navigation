@@ -61,6 +61,11 @@ ROBOT_RADIUS = PARAMS["scenario"]["robot_radius"]
 SEED_BASE = _eval["seed_base"]
 # Dedicated seeds for the randomised-pose demo animations (one per scenario).
 DEMO_SEEDS = {"static": 300, "dynamic": 301, "mixed": 302}
+# High-speed obstacle demo clips: (scenario, seed, output tag). Dynamic
+# obstacles only exist in the dynamic and mixed scenarios.
+DEMO_FAST = [("dynamic", 303, "dynamic"),
+             ("mixed", 304, "mixed"),
+             ("dynamic", 305, "dynamic_2")]
 
 
 def dyn_state_local(pos, agents_pos, agents_vel, direction, device,
@@ -508,8 +513,8 @@ def generate_demo_videos(agent, device, out_dir):
     """One randomised-pose episode per scenario; export a standalone GIF/MP4
     and record the sampled start/goal poses (seed, coordinates, outcome).
 
-    Returns the randomised episodes so the combined demo animation can reuse
-    them instead of the fixed-layout evaluation episode.
+    Returns the randomised episodes (so the combined demo animation can reuse
+    them) and the positions dictionary shared with the fast-obstacle clips.
     """
     titles = {"static": "Static obstacles - random start/goal",
               "dynamic": "Dynamic obstacles - random start/goal",
@@ -530,9 +535,34 @@ def generate_demo_videos(agent, device, out_dir):
             "outcome": ep["outcome"],
         }
         print(f"[demo] {kind} seed={seed} outcome={ep['outcome']}")
-    with open(os.path.join(out_dir, "demo_positions.json"), "w") as f:
-        json.dump(positions, f, indent=2)
-    return demo_episodes
+    return demo_episodes, positions
+
+
+def generate_fast_demo_videos(agent, device, out_dir, positions):
+    """Three clips with faster dynamic obstacles (high-speed demo profile).
+
+    These episodes are demo-only: they do not feed the baseline metrics in
+    Section 3, which keep the 0.5-1.5 m/s obstacle speed range.
+    """
+    titles = {"dynamic": "Dynamic obstacles - high speed",
+              "mixed": "Mixed obstacles - high speed"}
+    fast = {}
+    for kind, seed, tag in DEMO_FAST:
+        sc = build_scenario(kind, seed=seed, random_pose=True,
+                            fast_dynamic=True)
+        ep = run_episode(agent, sc, seed=seed,
+                         max_steps=_eval["max_steps"], device=device)
+        plot_single_demo_gif(ep, os.path.join(out_dir, f"demo_fast_{tag}.gif"),
+                             titles[kind])
+        fast[tag] = {
+            "scenario": kind,
+            "seed": seed,
+            "starts": [[round(float(x), 2), round(float(y), 2)] for x, y in sc["starts"]],
+            "goals": [[round(float(x), 2), round(float(y), 2)] for x, y in sc["goals"]],
+            "outcome": ep["outcome"],
+        }
+        print(f"[demo-fast] {kind} seed={seed} outcome={ep['outcome']}")
+    positions["fast"] = fast
 
 
 def plot_reward_curve(episodes, out_png):
@@ -638,7 +668,10 @@ def main():
     plot_metrics(stats, os.path.join(args.out, "metrics_bar.png"))
     plot_trajectories(episodes, os.path.join(args.out, "trajectories.png"))
     plot_reward_curve(episodes, os.path.join(args.out, "reward_curve.png"))
-    demo_episodes = generate_demo_videos(agent, device, args.out)
+    demo_episodes, positions = generate_demo_videos(agent, device, args.out)
+    generate_fast_demo_videos(agent, device, args.out, positions)
+    with open(os.path.join(args.out, "demo_positions.json"), "w") as f:
+        json.dump(positions, f, indent=2)
     plot_demo_gif(demo_episodes, os.path.join(args.out, "demo.gif"))
 
     print("\n=== summary (%.1f s) ===" % (time.time() - t0))

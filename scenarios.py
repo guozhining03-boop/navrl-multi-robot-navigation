@@ -16,6 +16,7 @@ N_ROBOTS = _sc["n_robots"]
 N_OBSTACLES = _sc["n_obstacles"]
 DYN_RADIUS = _sc["dyn_radius"]
 DYN_VEL_RANGE = (_sc["dyn_speed_min"], _sc["dyn_speed_max"])
+FAST_VEL_RANGE = (_sc["dyn_speed_fast_min"], _sc["dyn_speed_fast_max"])
 STATIC_CLEARANCE = _sc["static_clearance"]
 
 
@@ -50,8 +51,10 @@ def _centers(obstacles):
     return out
 
 
-def sample_dynamic_obstacles(rng, n, existing=None, clearance=1.0):
+def sample_dynamic_obstacles(rng, n, existing=None, clearance=1.0,
+                             speed_range=None):
     existing = _centers(existing or [])
+    speed_range = speed_range or DYN_VEL_RANGE
     out = []
     for _ in range(n):
         for _ in range(5000):
@@ -59,7 +62,7 @@ def sample_dynamic_obstacles(rng, n, existing=None, clearance=1.0):
             y = rng.uniform(REGION_MIN, REGION_MAX)
             if all(np.hypot(x - ox, y - oy) >= DYN_RADIUS + orr + clearance
                    for ox, oy, orr in existing + _centers(out)):
-                speed = rng.uniform(*DYN_VEL_RANGE)
+                speed = rng.uniform(*speed_range)
                 heading = rng.uniform(0, 2 * np.pi)
                 out.append({
                     "pos": np.array([x, y], dtype=float),
@@ -113,36 +116,40 @@ def random_start_goal(rng, obstacles, n=N_ROBOTS, tries=3000):
     return starts, goals
 
 
-def _sample_obstacles(kind, rng):
+def _sample_obstacles(kind, rng, speed_range=None):
     if kind == "static":
         return sample_static_obstacles(rng, N_OBSTACLES), []
     if kind == "dynamic":
-        return [], sample_dynamic_obstacles(rng, N_OBSTACLES)
+        return [], sample_dynamic_obstacles(rng, N_OBSTACLES,
+                                            speed_range=speed_range)
     if kind == "mixed":
         n_static = N_OBSTACLES // 2
         return (sample_static_obstacles(rng, n_static),
-                sample_dynamic_obstacles(rng, N_OBSTACLES - n_static))
+                sample_dynamic_obstacles(rng, N_OBSTACLES - n_static,
+                                         speed_range=speed_range))
     raise ValueError(kind)
 
 
-def build_scenario(kind, seed=0, random_pose=False):
+def build_scenario(kind, seed=0, random_pose=False, fast_dynamic=False):
     """kind in {'static', 'dynamic', 'mixed'}.
 
     random_pose=False keeps the fixed two-line layout for the evaluation
     protocol; random_pose=True samples distinct random start/goal poses used
-    by the demo animations.
+    by the demo animations. fast_dynamic=True uses the higher obstacle speed
+    range for the high-speed demo clips only; it does not affect baseline eval.
     """
     rng = np.random.default_rng(seed)
+    speed_range = FAST_VEL_RANGE if fast_dynamic else None
 
     if random_pose:
         # Obstacles first so poses can be rejected against them.
-        static, dynamic = _sample_obstacles(kind, rng)
+        static, dynamic = _sample_obstacles(kind, rng, speed_range)
         starts, goals = random_start_goal(rng, static + dynamic)
     else:
         # Original RNG order (seed shift before obstacle placement) so the
         # 10-episode evaluation protocol reproduces the locked metrics.
         starts, goals = robot_start_goal(seed_shift=rng.uniform(-1.0, 1.0))
-        static, dynamic = _sample_obstacles(kind, rng)
+        static, dynamic = _sample_obstacles(kind, rng, speed_range)
 
     return {
         "kind": kind,
