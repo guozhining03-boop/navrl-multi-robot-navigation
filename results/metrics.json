@@ -7,6 +7,7 @@
     "mean_robot_reward": 887.2692615701653,
     "mean_avg_speed": 1.9063508225740013,
     "mean_min_clearance": 0.8833156175522149,
+    "mean_min_dyn_clearance": null,
     "mean_steps": 168.7,
     "robots_evaluated": 60,
     "reward_breakdown": {
@@ -25,6 +26,7 @@
     "mean_robot_reward": 998.8464958425138,
     "mean_avg_speed": 1.916994403727475,
     "mean_min_clearance": 1.1567042751807792,
+    "mean_min_dyn_clearance": 1.1567042751807792,
     "mean_steps": 187.1,
     "robots_evaluated": 60,
     "reward_breakdown": {
@@ -43,6 +45,7 @@
     "mean_robot_reward": 973.7375477204655,
     "mean_avg_speed": 1.9060438646032554,
     "mean_min_clearance": 0.9662153378934996,
+    "mean_min_dyn_clearance": 1.8250233547588885,
     "mean_steps": 182.98333333333332,
     "robots_evaluated": 60,
     "reward_breakdown": {

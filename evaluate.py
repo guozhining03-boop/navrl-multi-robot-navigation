@@ -22,7 +22,15 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Circle
 from matplotlib.lines import Line2D
 from matplotlib import cm
-from matplotlib.animation import FuncAnimation, PillowWriter
+from matplotlib.animation import FuncAnimation, PillowWriter, FFMpegWriter
+
+# Point matplotlib at the ffmpeg binary bundled via imageio-ffmpeg so MP4
+# export works without a system-wide ffmpeg install.
+try:
+    import imageio_ffmpeg
+    plt.rcParams["animation.ffmpeg_path"] = imageio_ffmpeg.get_ffmpeg_exe()
+except ImportError:
+    pass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Prefer the bundled upstream demo in navrl_demo/ (self-contained repo);
@@ -140,6 +148,7 @@ def run_episode(agent, scenario, seed, max_steps, device):
     speed_sum = [0.0 for _ in range(n)]
     speed_cnt = [0 for _ in range(n)]
     min_clearance = [np.inf for _ in range(n)]
+    min_dyn_clearance = [np.inf for _ in range(n)]
     traj = [[p.copy()] for p in positions]
     dyn_snapshots = []
     step_rewards = np.zeros(max_steps)
@@ -195,6 +204,12 @@ def run_episode(agent, scenario, seed, max_steps, device):
                 nearest = min(nearest, d)
             min_clearance[i] = min(min_clearance[i], nearest)
 
+            dyn_nearest = np.inf
+            for o in dynamic:
+                d = np.hypot(pos[0] - o["pos"][0], pos[1] - o["pos"][1]) - o["radius"]
+                dyn_nearest = min(dyn_nearest, d)
+            min_dyn_clearance[i] = min(min_dyn_clearance[i], dyn_nearest)
+
             reward, terms = compute_reward(action, to_goal, range_matrix,
                                            nearest if np.isfinite(nearest) else MAX_RANGE,
                                            prev_velocities[i])
@@ -228,6 +243,7 @@ def run_episode(agent, scenario, seed, max_steps, device):
         "steps": steps_used,
         "avg_speed": [s / c if c else 0.0 for s, c in zip(speed_sum, speed_cnt)],
         "min_clearance": [c if np.isfinite(c) else MAX_RANGE for c in min_clearance],
+        "min_dyn_clearance": [c if np.isfinite(c) else None for c in min_dyn_clearance],
         "traj": traj,
         "goals": goals,
         "static": static,
@@ -235,6 +251,20 @@ def run_episode(agent, scenario, seed, max_steps, device):
         "step_rewards": step_rewards,
         "term_sums": term_sums,
     }
+
+
+def _save_animation(anim, out_path, fps):
+    """Write a GIF (Pillow) and, when ffmpeg is available, an MP4 next to it.
+
+    `out_path` may end in `.gif`; the MP4 shares the same base name.
+    """
+    base = out_path[:-4] if out_path.endswith(".gif") else out_path
+    anim.save(base + ".gif", writer=PillowWriter(fps=fps))
+    try:
+        anim.save(base + ".mp4",
+                  writer=FFMpegWriter(fps=fps, codec="libx264", bitrate=1800))
+    except Exception as e:  # ffmpeg missing/unsupported: keep GIF only
+        print(f"[warn] MP4 export skipped: {e}")
 
 
 def plot_metrics(stats, out_png):
@@ -385,7 +415,7 @@ def plot_demo_gif(episodes, out_gif, fps=10, frame_step=3):
     fig.legend(handles=legend_handles, loc="lower center", ncol=6,
                frameon=False, fontsize=8)
     fig.tight_layout()
-    anim.save(out_gif, writer=PillowWriter(fps=fps))
+    _save_animation(anim, out_gif, fps)
     plt.close(fig)
 
 
@@ -446,7 +476,7 @@ def plot_single_demo_gif(ep, out_gif, title, fps=10, frame_step=3):
     fig.legend(handles=legend_handles, loc="lower center", ncol=3,
                frameon=False, fontsize=8)
     fig.tight_layout()
-    anim.save(out_gif, writer=PillowWriter(fps=fps))
+    _save_animation(anim, out_gif, fps)
     plt.close(fig)
 
 
@@ -517,6 +547,7 @@ def main():
         rewards = []
         speeds = []
         clears = []
+        dyn_clears = []
         steps_list = []
         term_lists = {k: [] for k in ("r_vel", "r_alive", "r_static", "r_dyn", "p_smooth")}
         for e in range(args.episodes):
@@ -533,7 +564,12 @@ def main():
                     "steps": ep["steps"][i],
                     "avg_speed": round(ep["avg_speed"][i], 3),
                     "min_clearance": round(ep["min_clearance"][i], 3),
+                    "min_dyn_clearance": (round(ep["min_dyn_clearance"][i], 3)
+                                          if ep["min_dyn_clearance"][i] is not None else None),
                 })
+                dyn = ep["min_dyn_clearance"][i]
+                if dyn is not None:
+                    dyn_clears.append(dyn)
                 for k in term_lists:
                     term_lists[k].append(ep["term_sums"][k][i])
             rewards.append(sum(ep["total_reward"]))
@@ -553,6 +589,8 @@ def main():
             "mean_robot_reward": float(np.mean([r for r in rewards]) / 6),
             "mean_avg_speed": float(np.mean(speeds)),
             "mean_min_clearance": float(np.mean(clears)),
+            "mean_min_dyn_clearance": (float(np.mean(dyn_clears))
+                                       if dyn_clears else None),
             "mean_steps": float(np.mean(steps_list)),
             "robots_evaluated": n_agents,
             "reward_breakdown": breakdown,
