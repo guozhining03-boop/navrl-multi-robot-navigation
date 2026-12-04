@@ -18,8 +18,8 @@ policy.
 |---|---|
 | Static obstacles generated | `scenarios.py::sample_static_obstacles` L23–40 |
 | Dynamic obstacles generated | `scenarios.py::sample_dynamic_obstacles` L54–71 |
-| Robot initial position (start) | band: `robot_start_goal` L79 / `random_start_goal` L114; edge: `edge_start_goal` L119 |
-| Robot final position (goal) | band: `robot_start_goal` L80 / `random_start_goal` L115; edge: `edge_start_goal` L119 |
+| Robot initial position (start) | fixed: `robot_start_goal` L79; band: `random_start_goal` L114; edge: `edge_start_goal` L119 |
+| Robot final position (goal) | fixed: `robot_start_goal` L80; band: `random_start_goal` L115; edge: `edge_start_goal` L119 |
 | Observation + 5-nearest dynamic packing | `evaluate.py::dyn_state_local` L77–105 |
 | Episode rollout loop | `evaluate.py::run_episode` L143–270 |
 | Demo animation export (GIF + MP4) | `evaluate.py::plot_demo_gif` L369, `plot_single_demo_gif` L447, `generate_demo_videos` L518–545 |
@@ -50,9 +50,10 @@ Prerequisites and the full walk-through are in §8; all outputs are written to
 | Dynamic | 15 dynamic | 15 circles, radius 0.5 m, speed 0.5–1.5 m/s, constant velocity with reflection at the boundary | Time-space reasoning: crossing traffic and prediction of other agents' motion |
 | Mixed | 7 static + 8 dynamic | Both types together, 15 obstacles in total | Combined difficulty |
 
-Robots start on a line at y = -18 m and their goals sit at y = +18 m (36 m trip).
-Simulation step dt = 0.1 s, episode limit 350 steps (35 s), goal reached when
-the distance to the goal is below 0.3 m.
+For the evaluation protocol, robots start on a line at y = -18 m and their
+goals sit at y = +18 m (36 m trip); the demo clips below use the random band or
+edge poses described later. Simulation step dt = 0.1 s, episode limit 350 steps
+(35 s), goal reached when the distance to the goal is below 0.3 m.
 
 ![Robot trajectories](results/trajectories.png)
 
@@ -165,10 +166,10 @@ r_t = R_vel + 1.0 + 1.0·R_static + 1.0·R_dyn - 0.1·P_smooth - 8.0·P_height
 > the same dense reward in `compute_reward()` of [`evaluate.py`](evaluate.py)
 > (L120–141); the height penalty is inactive in the 2-D adaptation.
 
-`R_g` (reach-goal +10), `R_c` (collision -0.5) and `R_to` (timeout -10) are
-commented out / missing in this code base, so they contribute 0.00. The reward
-is purely dense shaping: success, collision and timeout differ only in whether
-the robot keeps collecting positive reward.
+No terminal reach-goal bonus, collision penalty or timeout penalty is added
+in this implementation (`compute_reward`, L120–141); these terms contribute
+0.00. The reward is purely dense shaping: success, collision and timeout differ
+only in whether the robot keeps collecting positive reward.
 
 ## 3. Evaluation protocol and metrics
 
@@ -282,12 +283,12 @@ a Beta (continuous) actor.
 ### Note on training episodes
 
 No reward curve over training episodes is reported: this assignment evaluates
-the released pretrained checkpoint, so no training run is recorded. The repo's
-training configuration (`cfg/train.yaml`) schedules 1.2×10⁹ training frames
-with 2 parallel envs and 2200 steps per episode — about 2.73×10⁵ episodes
-equivalent under that config. The checkpoint stores network weights only, with
-no episode or step counter, so the exact episode at which it was saved cannot
-be read from the provided files.
+the released pretrained checkpoint, so no training run is recorded. The upstream
+training configuration (`isaac-training/training/cfg/train.yaml`) schedules
+1.2×10⁹ training frames with 2 parallel envs and 2200 steps per episode — about
+2.73×10⁵ episodes equivalent under that config. The checkpoint stores network
+weights only, with no episode or step counter, so the exact episode at which it
+was saved cannot be read from the provided files.
 
 ## 5. Repository layout
 
@@ -423,7 +424,7 @@ robot or ROS stack.
   policy reasons about, and are a separate set from the 15 obstacles in the
   scene. The mean closest approach to a moving obstacle is 1.16 m (dynamic)
   and 1.83 m (mixed), inside the 4.0 m sensor range, so this tensor is non-empty.
-- **Animation snapshots:** recorded every step in `run_episode` (L236).
+- **Animation snapshots:** recorded every step in `run_episode` (L250–251).
 
 ### 7.3 Robot start and goal positions
 
@@ -508,8 +509,9 @@ bash scripts/run_evaluation.sh
 ```
 
 Outputs are written to `results/` (`metrics.json`, `episodes.csv`, the three
-figures, the combined random-pose `demo.gif` / `demo.mp4`, the three standalone
-`demo_<scenario>.gif` / `.mp4` files, and `demo_positions.json`). MP4 export
+figures, the combined random-pose `demo.gif` / `demo.mp4`, the standalone
+`demo_<scenario>.gif` / `.mp4` clips, the high-speed `demo_fast_*` and
+perimeter-edge `demo_edge_*` clips, and `demo_positions.json`). MP4 export
 uses the ffmpeg binary bundled by `imageio-ffmpeg`; no system ffmpeg install is
 required. Parameters such as episode count, step limit, obstacle counts and
 speeds are in `config/params.yaml`.
