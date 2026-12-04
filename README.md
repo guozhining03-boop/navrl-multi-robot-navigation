@@ -21,8 +21,8 @@ policy.
 | Robot initial position (start) | `scenarios.py::robot_start_goal` L76 / `random_start_goal` L111 |
 | Robot final position (goal) | `scenarios.py::robot_start_goal` L77 / `random_start_goal` L112 |
 | Observation + 5-nearest dynamic packing | `evaluate.py::dyn_state_local` L66–95 |
-| Episode rollout loop | `evaluate.py::run_episode` L132–255 |
-| Demo animation export (GIF + MP4) | `evaluate.py::plot_demo_gif` L353, `plot_single_demo_gif` L422, `generate_demo_videos` L483–506 |
+| Episode rollout loop | `evaluate.py::run_episode` L132–258 |
+| Demo animation export (GIF + MP4) | `evaluate.py::plot_demo_gif` L358, `plot_single_demo_gif` L436, `generate_demo_videos` L507–535 |
 
 **Where the code changed:** §6 lists which files are reused unchanged from
 upstream NavRL and which were added here; §7 shows where the static obstacles,
@@ -295,9 +295,9 @@ and the upstream MIT license is retained in `navrl_demo/LICENSE`.
 
 | Bundled file | Role | Used in this repo |
 |---|---|---|
-| `navrl_demo/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L47, L537 (`Agent`) |
+| `navrl_demo/agent.py` | PPO policy network and checkpoint loading | `evaluate.py` L48 (import), L568 (`Agent`) |
 | `navrl_demo/ppo.py` | PPO model definition imported by `agent.py` | transitively via `Agent` |
-| `navrl_demo/utils.py` | `get_robot_state`, `get_ray_cast` observation builders and network modules | `evaluate.py` L47, L175–176 |
+| `navrl_demo/utils.py` | `get_robot_state`, `get_ray_cast` observation builders and network modules | `evaluate.py` L47, L177–178 |
 | `navrl_demo/ckpts/navrl_checkpoint.pt` | Released pretrained weights, loaded as-is; no retraining | `Agent` constructor |
 
 The upstream `ros1/` and `ros2/` deployment packages are **not** reproduced here:
@@ -312,7 +312,7 @@ robot or ROS stack.
 | `params.py` | Loads `config/params.yaml` into a dict shared by the scripts. | `load_params` |
 | `requirements-rl.txt` | Pinned `tensordict` / `torchrl` versions, installed with `--no-deps` (see §8.3). | — |
 | `scenarios.py` | Scenario and obstacle generator (no equivalent upstream file). Seeds the 6 robot start/goal pairs and the static / dynamic / mixed obstacle sets. | constants L10–19; `sample_static_obstacles` L22–39; `sample_dynamic_obstacles` L53–70; `robot_start_goal` L73–79; `random_start_goal` L81–114; `build_scenario` L128–152 |
-| `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L50–63; `dyn_state_local` L66–95; `step_world` L96–108; `compute_reward` L109–131; `run_episode` L132–255; plotting and demo export L256–528; `main` L529–end |
+| `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L50–63; `dyn_state_local` L66–95; `step_world` L96–108; `compute_reward` L109–131; `run_episode` L132–258; plotting and demo export L261–535; `main` L560–end |
 | `scripts/install_env.sh` | Installs normal dependencies, then the RL stack with `--no-deps`, into the active environment. | — |
 | `scripts/run_evaluation.sh` | Entry point that runs `evaluate.py` from the repository root. | — |
 | `scripts/run_tests.sh` | Entry point that runs the self-check. | — |
@@ -347,7 +347,7 @@ robot or ROS stack.
   15 in the static scenario, 7 in the mixed scenario.
 - **Assembled:** `build_scenario` (L128–152), stored under `scenario["static"]`.
 - **Used in evaluation:** ray casting in `run_episode` (`evaluate.py`
-  L176–181), collision check (L187–198), and plotting (L305, L374–375).
+  L177–178), collision check (L190–208), and plotting (L310, L380).
 
 ### 7.2 Dynamic obstacles
 
@@ -383,10 +383,10 @@ robot or ROS stack.
   L144, random branch L139–140.
 - **Consumed by the rollout:** `run_episode` copies the starts into
   `positions` and the goals into `goals` (`evaluate.py` L139, L141); each
-  robot tracks its own goal at L168.
+  robot tracks its own goal at L170.
 - **Demo seeds and coordinates:** fixed in `evaluate.py::DEMO_SEEDS` (L63,
   seeds 300 / 301 / 302); the sampled coordinates and outcomes are exported
-  to `results/demo_positions.json` by `generate_demo_videos` (L483–506).
+  to `results/demo_positions.json` by `generate_demo_videos` (L507–535).
 
 ## 8. Setup and run
 
