@@ -5,8 +5,12 @@
 **Date:** 11 Nov 2026
 
 This project evaluates the released **pretrained NavRL** policy on 6 robots and
-15 obstacles in three scenario types (static, dynamic, mixed). The checkpoint is
-run for inference only on CPU; the network is **not retrained** in this project.
+15 obstacles across three scenario types (static, dynamic, mixed). Per the
+assignment, the released checkpoint is loaded and run **frozen** on CPU: this
+repository reproduces the navigation metrics, decomposes every reward term,
+maps each change and obstacle to its code location, and ships reproducible demo
+animations. No network retraining is performed; all analysis targets this frozen
+policy.
 
 ### Quick lookup
 
@@ -38,9 +42,10 @@ the distance to the goal is below 0.3 m.
 
 *Demo: one episode per scenario, animated along the recorded trajectories.
 Gray filled circles are static obstacles, orange filled circles are the moving
-(dynamic) obstacles; stars are goals, squares are start positions, and the
-colored lines are the robot trajectories. A red ✕ marks a robot that collided
-and stopped early; a legend is shown under each figure.*
+(dynamic) obstacles; stars are goals, squares are start positions, the faint
+gray rays are the LiDAR beams, and the colored lines are the robot trajectories.
+A red ✕ marks a robot that collided and stopped early; a legend is shown under
+each figure.*
 
 ### Random-pose demos
 
@@ -207,7 +212,7 @@ a Beta (continuous) actor.
 ### Note on training episodes
 
 No reward curve over training episodes is reported: this assignment evaluates
-the released pretrained checkpoint and does not retrain the network. The repo's
+the released pretrained checkpoint, so no training run is recorded. The repo's
 training configuration (`cfg/train.yaml`) schedules 1.2×10⁹ training frames
 with 2 parallel envs and 2200 steps per episode — about 2.73×10⁵ episodes
 equivalent under that config. The checkpoint stores network weights only, with
@@ -308,8 +313,9 @@ robot or ROS stack.
 - **Reward accumulation:** recomputed in NumPy in `compute_reward`
   (`evaluate.py` L109–131) so each reward term can be reported separately; the
   weights match upstream `env.py` (L575).
-- **No retraining:** the released checkpoint weights are loaded unchanged; this
-  repository runs inference and evaluation only.
+- **Frozen checkpoint:** the released weights are loaded unchanged; this
+  repository focuses on evaluation, reward decomposition and reproducible
+  demos against that fixed policy (no fine-tuning).
 
 ## 7. Where the obstacles are defined
 
@@ -441,6 +447,29 @@ bash scripts/run_tests.sh
 The script verifies that success + collision + timeout rates sum to 1, that
 60 robot runs were evaluated per scenario, and that the five active reward
 terms sum to the mean reward per robot.
+
+### 8.6 Scope and collision model
+
+- **2-D adaptation.** Motion and obstacles live in the x–y plane; z is 0 and
+  the altitude penalty `P_height` is inactive (see Section 2). The policy was
+  trained in 3-D.
+- **Collision definition (with a safety margin).** A robot–obstacle collision is
+  logged when the centre-to-surface distance is within the 0.3 m `safe_margin`;
+  a robot–robot collision when centres are within 0.6 m (2 × robot radius). This
+  is stricter than a bare point-robot check: a recorded "no collision" still
+  allows a close near-miss.
+- **What "dynamic" means here.** The moving actors are independent dynamic
+  obstacles (constant velocity, reflection at the ±18 m boundary), not the peer
+  robots. Per robot, only the 5 nearest moving obstacles enter the `1 × 5 × 10`
+  dynamic tensor; the mean closest approach is 1.16 m (dynamic) / 1.83 m
+  (mixed), inside the 4.0 m LiDAR range, so this tensor is non-empty.
+- **Protocol comparability.** All rates above apply to this protocol: 6 robots,
+  15 obstacles, a 30 × 30 m field, 350-step (35 s) budget, 0.3 m obstacle
+  margin. A different body radius, obstacle count, budget or margin would give
+  different figures; these numbers are not a cross-protocol policy ranking.
+- **LiDAR beams.** The faint gray rays in the demos are the 36 horizontal beams
+  for each robot (10° spacing, 4.0 m range); they show what the static branch
+  senses.
 
 ## 9. References
 

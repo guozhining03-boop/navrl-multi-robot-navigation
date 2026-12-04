@@ -151,6 +151,7 @@ def run_episode(agent, scenario, seed, max_steps, device):
     min_dyn_clearance = [np.inf for _ in range(n)]
     traj = [[p.copy()] for p in positions]
     dyn_snapshots = []
+    ray_snapshots = []
     step_rewards = np.zeros(max_steps)
     term_sums = {k: [0.0 for _ in range(n)]
                  for k in ("r_vel", "r_alive", "r_static", "r_dyn", "p_smooth")}
@@ -161,6 +162,7 @@ def run_episode(agent, scenario, seed, max_steps, device):
         all_positions = positions + [o["pos"] for o in dynamic]
         all_velocities = velocities + [o["vel"] for o in dynamic]
 
+        rays_step = [None] * n
         for i in range(n):
             if done[i]:
                 continue
@@ -173,11 +175,12 @@ def run_episode(agent, scenario, seed, max_steps, device):
 
             direction = to_goal / max(dist, 1e-6)
             state = get_robot_state(pos, goal, vel, direction, device=device)
-            static_input, range_matrix, _ = get_ray_cast(
+            static_input, range_matrix, ray_segments = get_ray_cast(
                 pos, all_obstacles, max_range=MAX_RANGE, hres_deg=HRES_DEG,
                 vfov_angles_deg=VFOV,
                 start_angle_deg=np.degrees(np.arctan2(direction[1], direction[0])),
                 device=device)
+            rays_step[i] = ray_segments
             target_tensor = torch.tensor(np.append(direction[:2], 0.0),
                                          dtype=torch.float, device=device).unsqueeze(0).unsqueeze(0)
             dyn_obs_input = dyn_state_local(pos, all_positions, all_velocities,
@@ -234,6 +237,7 @@ def run_episode(agent, scenario, seed, max_steps, device):
 
         step_world(dynamic)
         dyn_snapshots.append([o["pos"].copy() for o in dynamic])
+        ray_snapshots.append(rays_step)
         if all(done):
             break
 
@@ -248,6 +252,7 @@ def run_episode(agent, scenario, seed, max_steps, device):
         "goals": goals,
         "static": static,
         "dyn_snapshots": dyn_snapshots,
+        "rays": ray_snapshots,
         "step_rewards": step_rewards,
         "term_sums": term_sums,
     }
@@ -365,7 +370,7 @@ def plot_demo_gif(episodes, out_gif, fps=10, frame_step=3):
         cmap = cm.get_cmap("tab10", len(traj))
         data[kind] = {"traj": traj, "goals": ep["goals"], "static": ep["static"],
                       "snaps": ep["dyn_snapshots"], "cmap": cmap,
-                      "outcome": ep["outcome"]}
+                      "outcome": ep["outcome"], "rays": ep.get("rays")}
 
     def update(frame):
         for ax, kind in zip(axes, kinds):
@@ -379,6 +384,14 @@ def plot_demo_gif(episodes, out_gif, fps=10, frame_step=3):
                 for p in snap:
                     ax.add_patch(Circle((p[0], p[1]), 0.5, facecolor="#f59e0b",
                                         edgecolor="#d97706", alpha=0.55))
+            if d["rays"]:
+                step_rays = d["rays"][min(frame, len(d["rays"]) - 1)]
+                for segs in step_rays:
+                    if not segs:
+                        continue
+                    for (x0, y0), (x1, y1) in segs:
+                        ax.plot([x0, x1], [y0, y1], color="#94a3b8",
+                                lw=0.4, alpha=0.3)
             for i, tr in enumerate(d["traj"]):
                 upto = min(frame + 1, len(tr))
                 ax.plot(tr[:upto, 0], tr[:upto, 1], color=d["cmap"](i), lw=1.3)
@@ -407,6 +420,7 @@ def plot_demo_gif(episodes, out_gif, fps=10, frame_step=3):
         Circle((0, 0), 0.5, facecolor="#f59e0b", edgecolor="#d97706",
                alpha=0.55, label="Dynamic obstacle"),
         Line2D([0], [0], color="#1f77b4", lw=1.3, label="Robot"),
+        Line2D([0], [0], color="#94a3b8", lw=0.8, alpha=0.6, label="LiDAR beams"),
         Line2D([0], [0], marker="*", color="#111827", ls="", ms=9, label="Goal"),
         Line2D([0], [0], marker="s", color="#111827", ls="", ms=5, label="Start"),
         Line2D([0], [0], marker="x", color="#dc2626", ls="", ms=8, mew=2,
@@ -425,6 +439,7 @@ def plot_single_demo_gif(ep, out_gif, title, fps=10, frame_step=3):
     goals = ep["goals"]
     static = ep["static"]
     snaps = ep["dyn_snapshots"]
+    rays = ep.get("rays")
     outcome = ep["outcome"]
     cmap = cm.get_cmap("tab10", len(traj))
     max_len = max(len(t) for t in traj)
@@ -441,6 +456,14 @@ def plot_single_demo_gif(ep, out_gif, title, fps=10, frame_step=3):
             for p in snap:
                 ax.add_patch(Circle((p[0], p[1]), 0.5, facecolor="#f59e0b",
                                     edgecolor="#d97706", alpha=0.55))
+        if rays:
+            step_rays = rays[min(frame, len(rays) - 1)]
+            for segs in step_rays:
+                if not segs:
+                    continue
+                for (x0, y0), (x1, y1) in segs:
+                    ax.plot([x0, x1], [y0, y1], color="#94a3b8",
+                            lw=0.4, alpha=0.3)
         for i, tr in enumerate(traj):
             upto = min(frame + 1, len(tr))
             ax.plot(tr[:upto, 0], tr[:upto, 1], color=cmap(i), lw=1.3)
@@ -468,6 +491,7 @@ def plot_single_demo_gif(ep, out_gif, title, fps=10, frame_step=3):
         Circle((0, 0), 0.5, facecolor="#f59e0b", edgecolor="#d97706",
                alpha=0.55, label="Dynamic obstacle"),
         Line2D([0], [0], color="#1f77b4", lw=1.3, label="Robot"),
+        Line2D([0], [0], color="#94a3b8", lw=0.8, alpha=0.6, label="LiDAR beams"),
         Line2D([0], [0], marker="s", color="#111827", ls="", ms=6, label="Start"),
         Line2D([0], [0], marker="*", color="#111827", ls="", ms=10, label="Goal"),
         Line2D([0], [0], marker="x", color="#dc2626", ls="", ms=8, mew=2,
