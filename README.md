@@ -22,6 +22,7 @@ policy.
 | Robot final position (goal) | fixed: `robot_start_goal` L80; band: `random_start_goal` L115; edge: `edge_start_goal` L119 |
 | Observation + 5-nearest dynamic packing | `evaluate.py::dyn_state_local` L77–105 |
 | Episode rollout loop | `evaluate.py::run_episode` L143–270 |
+| Per-step reward decomposition | `evaluate.py::compute_reward` L120–141 |
 | Demo animation export (GIF + MP4) | `evaluate.py::plot_demo_gif` L369, `plot_single_demo_gif` L447, `generate_demo_videos` L518–545 |
 
 **Where the code changed:** §6 lists which files are reused unchanged from
@@ -383,6 +384,7 @@ robot or ROS stack.
 |---|---|---|
 | `config/params.yaml` | Centralized scenario and evaluation parameters (robot/obstacle counts, radii, speeds, thresholds, dt, seeds, episode count). | `scenario`, `eval` blocks |
 | `params.py` | Loads `config/params.yaml` into a dict shared by the scripts. | `load_params` |
+| `requirements.txt` | Pinned normal dependencies (numpy, matplotlib, PyYAML, einops, torch/torchvision, cloudpickle, packaging). | — |
 | `requirements-rl.txt` | Pinned `tensordict` / `torchrl` versions, installed with `--no-deps` (see §8.3). | — |
 | `scenarios.py` | Scenario and obstacle generator (no equivalent upstream file). Seeds the 6 robot start/goal pairs and the static / dynamic / mixed obstacle sets. | constants L10–19; `sample_static_obstacles` L23–40; `sample_dynamic_obstacles` L54–71; `robot_start_goal` L76–81; `random_start_goal` L84–116; `edge_start_goal` L119–179; `build_scenario` L181–214 |
 | `evaluate.py` | 2-D evaluation wrapper around the upstream policy: builds observations, runs the rollout loop, checks collisions/clearance, accumulates the per-term reward, and exports metrics, figures and the demo animation. | constants L50–63; `dyn_state_local` L77–105; `step_world` L107–118; `compute_reward` L120–141; `run_episode` L143–270; plotting and demo export L272–612; `main` L636–end |
